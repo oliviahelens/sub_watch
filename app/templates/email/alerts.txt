@@ -1,0 +1,28 @@
+{% macro item(a) %}
+{{ a.name }} ({{ a.license_number }})
+  {{ a.message }}
+{% if a.kind == "reminder" %}
+  Checked {{ a.checked|clock }}.
+{% else %}
+  First seen {{ a.seen|clock }}. Checked again {{ a.checked|clock }}.
+{% endif %}
+  Official record: {{ a.link }}
+
+{% endmacro %}
+{% if changes %}
+WHAT CHANGED
+
+{% for a in changes %}{{ item(a) }}{% endfor %}
+{% endif %}
+{% if reminders %}
+DATES COMING UP
+
+{% for a in reminders %}{{ item(a) }}{% endfor %}
+{% endif %}
+{{ DISCLAIMER }}
+
+State records can be late or wrong. Before you act on this, check the official record and ask your sub.
+
+Manage your subs or cancel: {{ app_url }}/account
+Source: Washington State Department of Labor & Industries open data on data.wa.gov.
+Sub Watch is independent and is not run or endorsed by the state.

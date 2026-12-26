@@ -1,29 +1,20 @@
-"""The free checker: paste license numbers, see what state records show."""
+"""The web app. This file holds the free checker; account.py holds the paid pages."""
 import logging
-import secrets
-import time
-from collections import OrderedDict
 from contextlib import asynccontextmanager
-from pathlib import Path
+from datetime import datetime
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from . import db, feed, mailer, status
+from . import account, db, feed, jobs, mailer, status
 from .licenses import MAX_LICENSES, parse_licenses
-from .ratelimit import RateLimit, client_key
+from .web import HERE, check_limit, email_limit, keep, recall, recipient_limit, reports, templates, visitor
 
 log = logging.getLogger(__name__)
-HERE = Path(__file__).parent
-REPORT_SECONDS = 30 * 60
-MAX_REPORTS = 2_000
 MAX_BODY = 64_000
-
-DISCLAIMER = ("This is not proof of coverage. State records do not show whether you are an additional insured, "
-              "or whether a policy covers a given job. Ask for a certificate when it matters.")
+MAX_WEBHOOK = 1_000_000
 
 
 @asynccontextmanager
@@ -39,43 +30,28 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-templates = Jinja2Templates(HERE / "templates")
-templates.env.globals.update(DISCLAIMER=DISCLAIMER, MAX_LICENSES=MAX_LICENSES)
-templates.env.filters["day"] = status.fmt
-templates.env.filters["clock"] = lambda t: f"{status.fmt(t)}, {t:%I:%M %p}".replace(", 0", ", ") + " Pacific"
-
-check_limit = RateLimit((20, 3600), (100, 86400))
-email_limit = RateLimit((5, 3600), (15, 86400))
-recipient_limit = RateLimit((3, 86400))
-reports = OrderedDict()   # id -> (time, Report). In memory, so run one worker process.
+app.include_router(account.router)
 
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    length = request.headers.get("content-length", "0")
-    if not length.isdigit() or int(length) > MAX_BODY:
+    webhook = request.url.path == "/stripe/webhook"
+    length = request.headers.get("content-length", "0" if request.method in ("GET", "HEAD") else "")
+    if not length.isdigit() or int(length) > (MAX_WEBHOOK if webhook else MAX_BODY):
         return PlainTextResponse("That is too much text.", 413)
+    # Browsers say when a form on another site is posting to us. Cookies are SameSite as well.
+    if request.method == "POST" and not webhook and \
+            request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+        return PlainTextResponse("Please use the form on our site.", 403)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
-        "base-uri 'none'; frame-ancestors 'none'")
+        "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+        "form-action 'self' https://checkout.stripe.com https://billing.stripe.com")
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "same-origin"     # sign-in links never leave in a referrer
+    if request.url.path != "/" and not request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "no-store"
     return response
-
-
-def keep(report):
-    now = time.monotonic()
-    while reports and (len(reports) >= MAX_REPORTS or next(iter(reports.values()))[0] < now - REPORT_SECONDS):
-        reports.popitem(last=False)
-    key = secrets.token_urlsafe(16)
-    reports[key] = (now, report)
-    return key
-
-
-def recall(key):
-    saved = reports.get(key)
-    return saved[1] if saved and saved[0] >= time.monotonic() - REPORT_SECONDS else None
 
 
 def page(request, code=200, **context):
@@ -83,13 +59,18 @@ def page(request, code=200, **context):
     return templates.TemplateResponse(request, "index.html", context, status_code=code)
 
 
-def visitor(request):
-    return client_key(request.client.host if request.client else "unknown")
-
-
 @app.get("/healthz")
 def healthz():
-    return PlainTextResponse("ok")
+    """For an uptime monitor, which can email the owner even when this whole host is down."""
+    problems = []
+    if db.configured():
+        try:
+            with db.connect() as c:
+                problems = jobs.health(c, datetime.now(feed.PACIFIC))
+        except Exception:
+            log.exception("health check failed")
+            problems = ["the database is not reachable"]
+    return PlainTextResponse("; ".join(problems) or "ok", 503 if problems else 200)
 
 
 @app.get("/")

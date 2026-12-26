@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Sub Watch{% endblock %}</title>
+  {% block head %}<meta name="robots" content="noindex">{% endblock %}
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><a class="brand" href="/">Sub Watch</a>
+  <nav>{% if customer %}<a href="/account">Your subs</a>
+    <form method="post" action="/signout"><button class="link">Sign out</button></form>
+  {% elif can_monitor() %}<a href="/account">Sign in</a>
+  {% else %}Washington State{% endif %}</nav></header>
+<main>
+{% block main %}{% endblock %}
+</main>
+<footer>
+  <p>Source: Washington State Department of Labor &amp; Industries open data on data.wa.gov. Sub Watch is independent and is not run or endorsed by the state.</p>
+</footer>
+</body>
+</html>

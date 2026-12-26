@@ -1,0 +1,6 @@
+{% extends "email/_layout.html" %}
+{% block body %}
+{% for p in paragraphs %}<p style="white-space:pre-line">{{ p }}</p>
+{% endfor %}
+{% if button %}<p><a href="{{ button[1] }}" style="background:#14532d;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">{{ button[0] }}</a></p>{% endif %}
+{% endblock %}

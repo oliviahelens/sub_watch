@@ -4,3 +4,18 @@
 {% macro ends(s, verb) -%}
 {% if s.until_canceled %}Until canceled{% elif s.until %}{{ {"lapsed": "Ended", "suspended": "Expiration date", "other": "Expiration date"}.get(s.state, verb) }} {{ s.until|day }}{% endif %}
 {%- endmacro %}
+{% macro cell(label, s, verb, checking=false) %}
+<td data-label="{{ label }}">
+  <span class="badge {{ s.state|replace(' ', '-') }}">{{ words(s) }}</span>
+  {% if ends(s, verb) %}<span class="date">{{ ends(s, verb) }}</span>{% endif %}
+  {% if checking %}<span class="detail"><strong>New, and not confirmed yet.</strong> We check again before we email you.</span>{% endif %}
+  {% if s.detail %}<span class="detail">{{ s.detail }}</span>{% endif %}
+</td>
+{% endmacro %}
+{% macro unread_list(unread) %}
+{% if unread %}
+  <div class="notice warn"><strong>We could not read a license number in:</strong>
+    <ul>{% for bit in unread %}<li>{{ bit }}</li>{% endfor %}</ul>
+    License numbers are exactly 12 characters.</div>
+{% endif %}
+{% endmacro %}

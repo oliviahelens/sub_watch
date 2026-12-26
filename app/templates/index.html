@@ -1,23 +1,8 @@
-{% from "_status.html" import words, ends %}
-{% macro cell(label, s, verb) %}
-<td data-label="{{ label }}">
-  <span class="badge {{ s.state|replace(' ', '-') }}">{{ words(s) }}</span>
-  {% if ends(s, verb) %}<span class="date">{{ ends(s, verb) }}</span>{% endif %}
-  {% if s.detail %}<span class="detail">{{ s.detail }}</span>{% endif %}
-</td>
-{% endmacro %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sub Watch: check Washington contractor licenses</title>
-  <meta name="description" content="Paste your subcontractors' Washington license numbers and see what state records show for license, bond and insurance.">
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<header><a class="brand" href="/">Sub Watch</a><span>Washington State</span></header>
-<main>
+{% extends "base.html" %}
+{% from "_status.html" import cell, unread_list %}
+{% block title %}Sub Watch: check Washington contractor licenses{% endblock %}
+{% block head %}<meta name="description" content="Paste your subcontractors' Washington license numbers and see what state records show for license, bond and insurance.">{% endblock %}
+{% block main %}
   <h1>Check your subs in one paste</h1>
   <p class="lead">Paste their Washington license numbers. See what state records show for license, insurance and bond. No account, no uploads.</p>
 
@@ -30,11 +15,7 @@
     <button>{{ "Check again" if report else "Check licenses" }}</button>
   </form>
 
-  {% if unread %}
-  <div class="notice warn"><strong>We could not read a license number in:</strong>
-    <ul>{% for bit in unread %}<li>{{ bit }}</li>{% endfor %}</ul>
-    License numbers are exactly 12 characters.</div>
-  {% endif %}
+  {{ unread_list(unread) }}
 
   {% if report %}
   <section aria-labelledby="results">
@@ -78,7 +59,18 @@
       {% endif %}
     </section>
   {% endif %}
-  {% if can_register %}
+  {% if can_monitor() %}
+    <section>
+      <h2>Have us check every day</h2>
+      <p>We email you when a record changes, and 30, 14 and 3 days before a date on file. {{ PRICE_TEXT }} for up to {{ MAX_WATCHED }} subs, after a {{ TRIAL_DAYS }}-day free trial.</p>
+      <form method="post" action="/signin">
+        <input type="hidden" name="report_id" value="{{ report_id }}">
+        <label for="signin-email">Email address</label>
+        <input id="signin-email" name="email" type="email" required autocomplete="email" value="{{ sent_to or '' }}">
+        <button>Start with these subs</button>
+      </form>
+    </section>
+  {% elif can_register %}
     <section>
       <h2>Have us check every day</h2>
       {% if registered %}<p class="notice good" role="status">Thanks. We will write to {{ registered }} once, when monitoring opens.</p>
@@ -96,9 +88,4 @@
   {% endif %}
   </div>
   {% endif %}
-</main>
-<footer>
-  <p>Source: Washington State Department of Labor &amp; Industries open data on data.wa.gov. Sub Watch is independent and is not run or endorsed by the state.</p>
-</footer>
-</body>
-</html>
+{% endblock %}

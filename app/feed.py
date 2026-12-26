@@ -10,19 +10,20 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
+from typing import NamedTuple
 from urllib.parse import urlencode
-from zoneinfo import ZoneInfo
 
 import httpx
 
 from . import status
 
 log = logging.getLogger(__name__)
-PACIFIC = ZoneInfo("America/Los_Angeles")
+PACIFIC = status.PACIFIC
 BASE = "https://data.wa.gov/resource/"
 LIC = "contractorlicensenumber"
 STALE_AFTER = timedelta(hours=36)
 RETRY_SECONDS = 2
+CHUNK = 200   # licenses per request, to keep the address a reasonable length
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,12 @@ BOND = Dataset("bzff-4fmt", f"{LIC},bondfirmname,bondeffectivedate,bondexpiratio
 
 class FeedError(Exception):
     pass
+
+
+class Table(NamedTuple):
+    rows: dict              # license number -> records
+    refreshed_at: datetime  # which version of the state's data this is
+    count: int              # rows in the whole dataset
 
 
 @dataclass
@@ -75,41 +82,66 @@ async def _get(client, dataset, params):
 
 
 async def _fetch_once(client, dataset, licenses):
-    quoted = ",".join(f"'{x}'" for x in licenses)   # parse_licenses allows only A-Z 0-9 *
-    (rows, version), (count, count_version) = await asyncio.gather(
-        _get(client, dataset, {"$select": dataset.columns, "$where": f"{LIC} in({quoted})", "$limit": 5000}),
+    def wanted(chunk):
+        quoted = ",".join(f"'{x}'" for x in chunk)   # parse_licenses allows only A-Z 0-9 *
+        return {"$select": dataset.columns, "$where": f"{LIC} in({quoted})", "$limit": 20_000}
+
+    chunks = [licenses[i:i + CHUNK] for i in range(0, len(licenses), CHUNK)]
+    (count, version), *parts = await asyncio.gather(
         _get(client, dataset, {"$select": "count(*) as n"}),
-    )
-    if version != count_version:
-        raise FeedError(f"{dataset.id} changed while we were reading it")
-    if int(count[0]["n"]) < dataset.min_rows:
-        raise FeedError(f"{dataset.id} has only {count[0]['n']} rows")
+        *(_get(client, dataset, wanted(chunk)) for chunk in chunks))
+    if any(v != version for _, v in parts):
+        raise FeedError("the data changed while we were reading it")
+    total = int(count[0]["n"])
+    if total < dataset.min_rows:
+        raise FeedError(f"only {total} rows, expected at least {dataset.min_rows}")
     grouped = defaultdict(list)
-    for row in rows:
-        grouped[row[LIC]].append(row)
-    return grouped, parsedate_to_datetime(version).astimezone(PACIFIC)
+    for rows, _ in parts:
+        for row in rows:
+            grouped[row[LIC]].append(row)
+    return Table(grouped, parsedate_to_datetime(version).astimezone(PACIFIC), total)
 
 
-async def _fetch(client, dataset, licenses):
-    """(rows by license, refresh time), or None if the data cannot be trusted."""
+async def _fetch(client, dataset, licenses, errors=None):
+    """A Table, or None if the data cannot be trusted."""
     for attempt in (1, 2):
         try:
             return await _fetch_once(client, dataset, licenses)
         except (httpx.HTTPError, FeedError, KeyError, IndexError, TypeError, ValueError) as error:
-            log.warning("lookup failed (try %s) for %s: %s", attempt, dataset.id, error)
+            reason = f"{dataset.id}: {type(error).__name__}: {str(error).splitlines()[0][:200] if str(error) else ''}"
+            log.warning("lookup failed (try %s) %s", attempt, reason)
             if attempt == 1:
                 await asyncio.sleep(RETRY_SECONDS)
     log.error("dataset unavailable: %s", dataset.id)
+    if errors is not None:
+        errors.append(reason)
     return None
 
 
+async def fetch(licenses, client=None, errors=None):
+    """(general, insurance, bond) tables. Any of them can be None."""
+    if client is None:
+        async with httpx.AsyncClient(timeout=20) as own:
+            return await fetch(licenses, own, errors)
+    return await asyncio.gather(*(_fetch(client, d, licenses, errors) for d in (GENERAL, INSURANCE, BOND)))
+
+
+async def active_total(client=None):
+    """How many licenses are ACTIVE statewide. A sudden swing means bad data, not real events."""
+    if client is None:
+        async with httpx.AsyncClient(timeout=20) as own:
+            return await active_total(own)
+    rows, _ = await _get(client, GENERAL, {"$select": "count(*) as n", "$where": "contractorlicensestatus='ACTIVE'"})
+    return int(rows[0]["n"])
+
+
 def build_report(licenses, general, insurance, bond, now):
-    """Each dataset argument is what _fetch returned, or None."""
+    """Each dataset argument is a Table, or None if it could not be read."""
     today = now.astimezone(PACIFIC).date()
     down = status.Status(status.DATA_UNAVAILABLE, detail=status.FEED_DOWN)
     rows = []
     for number in licenses:
-        records = general[0].get(number, []) if general else []
+        records = general.rows.get(number, []) if general else []
         record = records[0] if len(records) == 1 else None
         if general is None or len(records) > 1:
             license_, record_known = down, False
@@ -119,7 +151,7 @@ def build_report(licenses, general, insurance, bond, now):
         def cover(data, judge):
             if data is None or not record_known:
                 return down
-            return judge(record, data[0].get(number, []), today)
+            return judge(record, data.rows.get(number, []), today)
 
         rows.append(Row(
             license_number=number,
@@ -131,7 +163,7 @@ def build_report(licenses, general, insurance, bond, now):
             official_url=official_url(number, (record or {}).get("ubi", "")),
         ))
     report = Report(now.astimezone(PACIFIC), rows)
-    times = [d[1] for d in (general, insurance, bond) if d]
+    times = [d.refreshed_at for d in (general, insurance, bond) if d]
     if len(times) < 3:
         report.notices.append("Some state data is unavailable right now, so part of this report is missing. "
                               "Missing data does not mean a problem, and it does not mean all is well.")
@@ -145,8 +177,4 @@ def build_report(licenses, general, insurance, bond, now):
 
 async def check(licenses, client=None, now=None):
     now = now or datetime.now(PACIFIC)
-    if client is None:
-        async with httpx.AsyncClient(timeout=20) as own:
-            return await check(licenses, own, now)
-    data = await asyncio.gather(*(_fetch(client, d, licenses) for d in (GENERAL, INSURANCE, BOND)))
-    return build_report(licenses, *data, now)
+    return build_report(licenses, *await fetch(licenses, client), now)

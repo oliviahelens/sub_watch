@@ -1,0 +1,10 @@
+{% for p in paragraphs %}
+{{ p }}
+
+{% endfor %}
+{% if button %}
+{{ button[0] }}: {{ button[1] }}
+
+{% endif %}
+Sub Watch: {{ app_url }}/account
+Sub Watch is independent and is not run or endorsed by the state.

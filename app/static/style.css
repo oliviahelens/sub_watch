@@ -4,6 +4,8 @@ body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.5 sys
 header, main, footer { max-width: 66rem; margin: 0 auto; padding: 0 1.25rem; }
 header { display: flex; justify-content: space-between; align-items: baseline; padding-top: 1.25rem; color: var(--soft); }
 .brand { font-weight: 700; font-size: 1.125rem; color: var(--accent); text-decoration: none; }
+nav { display: flex; gap: 1.25rem; align-items: baseline; }
+nav a, main a { color: var(--accent); }
 h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; margin: 2.5rem 0 .5rem; text-wrap: balance; }
 h2 { font-size: 1.25rem; margin: 0 0 .25rem; }
 .lead { font-size: 1.125rem; color: var(--soft); max-width: 42rem; margin: 0 0 1.5rem; }
@@ -14,9 +16,17 @@ textarea, input[type=email] { width: 100%; padding: .75rem; font: inherit; color
 textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; }
 button { margin-top: .75rem; padding: .75rem 1.25rem; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
 button:hover { background: #0e3d21; }
+button.link { margin: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; text-decoration: underline; }
+th button.link { font-size: .875rem; }
+.narrow { max-width: 28rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; margin-top: 1.5rem; max-width: 42rem; }
+.card p { margin: .25rem 0 0; }
 :focus-visible { outline: 3px solid #2f7fd1; outline-offset: 2px; }
 .notice { padding: .75rem 1rem; border-radius: 6px; background: #e9ece9; margin: 1rem 0; }
 .notice ul { margin: .25rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.notice p { margin: 0; }
+.alerts { list-style: none; padding: 0; margin: .5rem 0; }
+.alerts li { padding: .75rem 0; border-top: 1px solid var(--line); max-width: 46rem; }
 .notice.bad { background: #fbe6e4; } .notice.warn { background: #fdf0d3; } .notice.good { background: #dff0e4; }
 .times { color: var(--soft); margin: 0; }
 table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); table-layout: fixed; }

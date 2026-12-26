@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_status.html" import cell, unread_list %}
+{% block title %}Your subs: Sub Watch{% endblock %}
+{% macro numbers(items) %}{{ items|join(", ") }}{% endmacro %}
+{% block main %}
+  <h1>Your subs</h1>
+  <p class="times">Signed in as {{ customer.email }}.
+    {% if on %}{% if last %}Last full check: {{ last|clock }}.{% else %}The first daily check runs after 9 AM Pacific.{% endif %}{% endif %}</p>
+
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  {% if problem == "down" %}<p class="notice warn" role="alert"><strong>We cannot get good data from the state right now.</strong> What you see below may be out of date. Alerts are paused, and we keep trying every hour.</p>
+  {% elif problem == "held" %}<p class="notice warn" role="alert"><strong>Alerts are on hold while we check the state's data.</strong> An unusual number of records changed at once. What you see below may be wrong.</p>{% endif %}
+  {% if customer.subscription_status == "past_due" %}<p class="notice bad" role="alert">Your last payment did not go through. Please update your card so the daily checks do not stop.</p>{% endif %}
+
+  {% if not on %}
+  <section class="card">
+    {% if customer.subscription_status in ("unpaid", "incomplete", "paused") %}
+    <h2>Daily checks are off</h2>
+    <p>We could not take a payment. Update your card to turn them back on.</p>
+    <form method="post" action="/billing"><button>Update your card</button></form>
+    {% elif customer.stripe_subscription_id %}
+    <h2>Daily checks are off</h2>
+    <p>Your subscription has ended. Starting again is {{ PRICE_TEXT }}, charged today and each month until you cancel.</p>
+    <form method="post" action="/billing"><button>Start again</button></form>
+    {% else %}
+    <h2>Turn on daily checks</h2>
+    <p>Free for {{ TRIAL_DAYS }} days, then {{ PRICE_TEXT }} until you cancel, for up to {{ MAX_WATCHED }} subs. We ask for a card now and email you before the trial ends. Cancel any time from this page.</p>
+    <form method="post" action="/billing"><button>Start free trial</button></form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if tried %}
+  <div class="notice {{ 'good' if added and not (missing or over or unread) else 'warn' }}" role="status">
+    {% if added %}<p>Added {{ numbers(added) }}.</p>{% endif %}
+    {% if already %}<p>Already on your list: {{ numbers(already) }}.</p>{% endif %}
+    {% if missing %}<p>Not added, because the state's data has no such license: {{ numbers(missing) }}. Check for a typo.</p>{% endif %}
+    {% if over %}<p>Not added, because the plan covers {{ MAX_WATCHED }} subs: {{ numbers(over) }}.</p>{% endif %}
+    {% if not (added or already or missing or over) %}<p>We could not find a license number in that.</p>{% endif %}
+  </div>
+  {{ unread_list(unread) }}
+  {% endif %}
+
+  {% if subs %}
+  <section aria-labelledby="list">
+    <h2 id="list">State records show</h2>
+    <p class="notice plain">{{ DISCLAIMER }}</p>
+    <table>
+      <thead><tr><th>Contractor</th><th>License</th><th>Insurance</th><th>Bond</th></tr></thead>
+      <tbody>
+      {% for sub in subs %}{% set number = sub.watch.license_number %}
+      <tr>
+        <th scope="row">{{ sub.name }}
+          <span class="number">{{ number }}</span>
+          {% if sub.snap %}<span class="detail">Checked {{ sub.snap.taken_at|clock }}</span>{% endif %}
+          <a href="{{ sub.link }}" target="_blank" rel="noopener">Official record</a>
+          <form method="post" action="/subs/remove"><input type="hidden" name="watched_id" value="{{ sub.watch.id }}">
+            <button class="link" aria-label="Stop watching {{ sub.name }}">Stop watching</button></form></th>
+        {% if sub.snap %}
+        {{ cell("License", sub.snap.statuses.license, "Expires", (number, "license") in waiting) }}
+        {{ cell("Insurance", sub.snap.statuses.insurance, "Ends", (number, "insurance") in waiting) }}
+        {{ cell("Bond", sub.snap.statuses.bond, "Ends", (number, "bond") in waiting) }}
+        {% else %}<td colspan="3">Not checked yet.</td>{% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Add subs</h2>
+    <form method="post" action="/subs">
+      <label for="licenses">License numbers <small>in any layout. You have {{ subs|length }} of {{ MAX_WATCHED }}.</small></label>
+      <textarea id="licenses" name="licenses" rows="4" maxlength="5000" required spellcheck="false" autocapitalize="characters" placeholder="One per line, or pasted from a spreadsheet">{{ pasted or "" }}</textarea>
+      <button>Add subs</button>
+    </form>
+  </section>
+
+  {% if alerts %}
+  <section>
+    <h2>Alerts</h2>
+    <ul class="alerts">{% for a in alerts %}
+      <li><strong>{{ a.license_number }}</strong> <span class="date">{{ a.created_at|clock }}</span> {{ a.message }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <div class="offers">
+    <section>
+      <h2>History for your records</h2>
+      <p>Every check we made while you watched each sub, with the dates on file, as a spreadsheet (CSV).</p>
+      <p><a href="/history.csv">Download history</a></p>
+    </section>
+    {% if on %}
+    <section>
+      <h2>Billing</h2>
+      <p>{% if customer.ends_at %}Canceled. Daily checks stop on {{ customer.ends_at|clock }}.
+        {% elif customer.subscription_status == "trialing" and customer.trial_ends_at %}Free trial until {{ customer.trial_ends_at|clock }}, then {{ PRICE_TEXT }} until you cancel.
+        {% else %}{{ PRICE_TEXT }} until you cancel.{% endif %}</p>
+      <form method="post" action="/billing"><button>Manage billing or cancel</button></form>
+    </section>
+    {% endif %}
+  </div>
+{% endblock %}

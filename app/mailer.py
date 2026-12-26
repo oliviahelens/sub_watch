@@ -11,6 +11,14 @@ from email.message import EmailMessage
 from pathlib import Path
 
 
+class NotSent(Exception):
+    """The message was definitely not accepted, so trying again cannot send it twice."""
+
+
+class Refused(NotSent):
+    """The mail server rejected this recipient or message for good."""
+
+
 def configured():
     return bool(os.environ.get("MAIL_OUTBOX") or (os.environ.get("SMTP_HOST") and os.environ.get("MAIL_FROM")))
 
@@ -29,8 +37,24 @@ def send(to, subject, text, html):
         Path(outbox).mkdir(parents=True, exist_ok=True)
         (Path(outbox) / f"{uuid.uuid4()}.eml").write_bytes(bytes(message))
         return
-    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "587")), timeout=20) as smtp:
-        smtp.starttls()
-        if user := os.environ.get("SMTP_USER"):
-            smtp.login(user, os.environ["SMTP_PASSWORD"])
-        smtp.send_message(message)
+    try:
+        smtp = smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "587")), timeout=20)
+    except (OSError, smtplib.SMTPException) as error:
+        raise NotSent(f"could not connect: {error}") from error
+    try:
+        try:
+            smtp.starttls()
+            if user := os.environ.get("SMTP_USER"):
+                smtp.login(user, os.environ["SMTP_PASSWORD"])
+        except (OSError, smtplib.SMTPException) as error:
+            raise NotSent(f"could not log in: {error}") from error
+        try:
+            smtp.send_message(message)
+        except smtplib.SMTPRecipientsRefused as error:
+            codes = [code for code, _ in error.recipients.values()]
+            raise (Refused if all(c >= 500 for c in codes) else NotSent)(str(error)) from error
+        except smtplib.SMTPResponseException as error:   # sender or data refused
+            raise (Refused if error.smtp_code >= 500 else NotSent)(str(error)) from error
+        # Anything else, such as a dropped connection, is left to rise: it may have been sent.
+    finally:
+        smtp.close()

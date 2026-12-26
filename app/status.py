@@ -7,6 +7,9 @@ Missing or unreadable data is always DATA_UNAVAILABLE: never a lapse, never fine
 """
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
 
 ACTIVE = "active"
 EXPIRING = "expiring"
@@ -33,6 +36,7 @@ OTHER_LICENSE_STATUSES = {   # L&I's word -> (label, explanation)
     "RESTORED FROM ARCHIVED": ("Restored from archive", ""),
 }
 
+UNKNOWN_LICENSE_STATUS = "The state lists a status we do not recognize."
 FEED_DOWN = "We could not read this from the state's data just now. Try again shortly."
 
 
@@ -43,6 +47,7 @@ class Status:
     until_canceled: bool = False
     detail: str = ""
     label: str = ""             # shown instead of the state's name when it is OTHER
+    since: date | None = None   # when a suspension began, or when cover on file will start
 
 
 def parse_day(value):
@@ -60,8 +65,17 @@ def fmt(day):
     return f"{day:%b} {day.day}, {day.year}"
 
 
+def clock(moment):
+    moment = moment.astimezone(PACIFIC)
+    return f"{fmt(moment)}, {moment:%I:%M %p}".replace(", 0", ", ") + " Pacific"
+
+
 def _believable(day, today):
     return day is not None and day.year - today.year <= MAX_YEARS_AHEAD
+
+
+def in_force(s):
+    return s.state in (ACTIVE, EXPIRING)
 
 
 def license_status(row, today):
@@ -73,14 +87,15 @@ def license_status(row, today):
     expires = parse_day(row.get("licenseexpirationdate"))
     if text == "SUSPENDED":
         since = parse_day(row.get("contractorlicensesuspenddate"))
-        return Status(SUSPENDED, expires, detail=f"Suspended {fmt(since)}." if since else "Suspended.")
+        return Status(SUSPENDED, expires, detail=f"Suspended {fmt(since)}." if since else "Suspended.",
+                      since=since)
     if text == "EXPIRED":
         return Status(LAPSED, expires, detail="The license has expired.")
     if text in OTHER_LICENSE_STATUSES:
         label, detail = OTHER_LICENSE_STATUSES[text]
         return Status(OTHER, expires, detail=detail, label=label)
     if text != "ACTIVE":
-        return Status(DATA_UNAVAILABLE, detail="The state lists a status we do not recognize.")
+        return Status(DATA_UNAVAILABLE, detail=UNKNOWN_LICENSE_STATUS)
     # L&I keeps a license ACTIVE through its expiration date.
     if not _believable(expires, today) or expires < today:
         return Status(DATA_UNAVAILABLE, detail="Listed as active, but its expiration date does not fit.")
@@ -136,7 +151,7 @@ def _cover_status(covers, today, noun, missing, license_active, expiring_note=""
         return Status(DATA_UNAVAILABLE, detail=f"A {noun} is listed, but its dates are missing or unreadable.")
     if len(started) < len(readable):
         start = min(c.start for c in readable if c.start and c.start > today)
-        return Status(DATA_UNAVAILABLE, detail=f"The {noun} on file does not start until {fmt(start)}.")
+        return Status(DATA_UNAVAILABLE, detail=f"The {noun} on file does not start until {fmt(start)}.", since=start)
     end = max(c.end for c in covers)
     ended = f"The last {noun} listed ended {fmt(end)}"
     if license_active and (today - end).days > RECENT_LAPSE_DAYS:
@@ -185,3 +200,31 @@ def bond_status(license_row, rows, today):
                    "Check the official record.")
     return _cover_status([_bond_cover(r, today) for r in rows], today, "bond", missing,
                          _is_active(license_row))
+
+
+def remember(current, previous, rows, license_row, today, noun):
+    """Explain an empty list using what the last check saw.
+
+    The state deletes a policy's record when it ends, so on its own an empty list means
+    nothing. But if we saw a policy ending on a date that has now passed, and the license
+    is still active, the record we hold is the evidence of a lapse.
+    """
+    if rows or previous is None or not _is_active(license_row):
+        return current
+    if in_force(previous):
+        if previous.until and previous.until <= today:
+            return Status(LAPSED, previous.until, detail=f"The {noun} last listed ended {fmt(previous.until)}, "
+                          "and none is listed now. A renewal may have been filed late.")
+        through = f", which ran to {fmt(previous.until)}," if previous.until else ""
+        return Status(DATA_UNAVAILABLE, detail=f"The {noun} listed earlier{through} is no longer listed.")
+    if previous.state == LAPSED and (today - previous.until).days <= RECENT_LAPSE_DAYS:
+        return previous
+    return current
+
+
+def to_json(s):
+    return {k: v.isoformat() if isinstance(v, date) else v for k, v in vars(s).items() if v}
+
+
+def from_json(data):
+    return Status(**{k: date.fromisoformat(v) if k in ("until", "since") else v for k, v in data.items()})

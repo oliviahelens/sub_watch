@@ -1,0 +1,11 @@
+{% extends "email/_layout.html" %}
+{% macro item(a) %}
+<p><strong>{{ a.name }}</strong> ({{ a.license_number }})<br>{{ a.message }}<br>
+<span style="color:#4a524d;font-size:13px">{% if a.kind == "reminder" %}Checked {{ a.checked|clock }}.{% else %}First seen {{ a.seen|clock }}. Checked again {{ a.checked|clock }}.{% endif %} <a href="{{ a.link }}">Official record</a></span></p>
+{% endmacro %}
+{% block body %}
+{% if changes %}<h2 style="font-size:18px">What changed</h2>{% for a in changes %}{{ item(a) }}{% endfor %}{% endif %}
+{% if reminders %}<h2 style="font-size:18px">Dates coming up</h2>{% for a in reminders %}{{ item(a) }}{% endfor %}{% endif %}
+<p>{{ DISCLAIMER }}</p>
+<p>State records can be late or wrong. Before you act on this, check the official record and ask your sub.</p>
+{% endblock %}

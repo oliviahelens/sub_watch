@@ -1,0 +1,39 @@
+{% macro group(title, items) %}
+{% if items %}
+{{ title|upper }}
+
+{% for i in items %}
+{{ i.name }} ({{ i.number }})
+{% for note in i.notes %}
+  {{ note }}
+{% endfor %}
+  Official record: {{ i.link }}
+
+{% endfor %}
+{% endif %}
+{% endmacro %}
+{% if fresh %}
+We checked your {{ total }} sub{{ "" if total == 1 else "s" }} against state records on {{ good_days }} of the last 7 days, most recently {{ checked|clock }}.
+{% else %}
+We could not get good data from the state today, so this is not an all-clear. {% if checked %}The last good check was {{ checked|clock }}, and what follows is from then.{% else %}No check has worked yet.{% endif %}
+
+We keep trying every hour.
+{% endif %}
+
+{{ group("Needs a look", groups.look) }}
+{{ group("Changed, and being double-checked", groups.checking) }}
+{{ group("Dates coming up", groups.soon) }}
+{{ group("State data is missing", groups.gaps) }}
+{% if groups.fine %}
+STATE RECORDS SHOW LICENSE, INSURANCE AND BOND ACTIVE
+
+{% for i in groups.fine %}
+{{ i.name }} ({{ i.number }})
+{% endfor %}
+
+{% endif %}
+{{ DISCLAIMER }}
+
+Manage your subs or cancel: {{ app_url }}/account
+Source: Washington State Department of Labor & Industries open data on data.wa.gov.
+Sub Watch is independent and is not run or endorsed by the state.
