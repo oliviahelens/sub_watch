@@ -1,0 +1,20 @@
+{% from "_status.html" import words, ends %}
+{%- macro line(label, s, verb) %}  {{ label }}: {{ words(s) }}{% if ends(s, verb) %}. {{ ends(s, verb) }}{% endif %}{% if s.detail %}. {{ s.detail }}{% endif %}{% endmacro -%}
+What Washington state records show for {{ report.rows|length }} license{{ "" if report.rows|length == 1 else "s" }}
+
+Checked {{ report.checked_at|clock }}.{% if report.refreshed_at %}
+State data last refreshed {{ report.refreshed_at|clock }}.{% endif %}
+{% for notice in report.notices %}
+NOTE: {{ notice }}
+{% endfor %}
+{{ DISCLAIMER }}
+{% for row in report.rows %}
+{{ row.name or "Name not available" }} ({{ row.license_number }})
+{{ line("License", row.license, "Expires") }}
+{{ line("Insurance", row.insurance, "Ends") }}
+{{ line("Bond", row.bond, "Ends") }}
+  Official record: {{ row.official_url }}
+{% endfor %}
+You are getting this once because someone entered this address at Sub Watch.
+Source: Washington State Department of Labor & Industries open data on data.wa.gov.
+Sub Watch is independent and is not run or endorsed by the state.

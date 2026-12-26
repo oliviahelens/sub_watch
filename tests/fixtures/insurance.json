@@ -1,0 +1,98 @@
+{
+ "fetched_at": "2026-12-26T19:04:10+00:00",
+ "url": "https://data.wa.gov/resource/ciwg-agsx.json?%24select=contractorlicensenumber%2Cinsurancecompany%2Ceffectivedate%2Cexpirationdate%2Ccanceldate&%24where=contractorlicensenumber+in%28%27HANDYCS747LQ%27%2C%27FOXPLPHA644R%27%2C%27KENNEEL752BS%27%2C%27CHPCO%2A%2A055MC%27%2C%27JJCONP%2A099PA%27%2C%27RICHOHL821DT%27%2C%27AGFLOFL844OW%27%2C%27DOVELL%2A795BG%27%2C%274DELEEL841OM%27%2C%27ACEWOWI789M6%27%2C%27DESERLL867D8%27%2C%27BRANDAC773DO%27%2C%27CUTTIEF995KD%27%2C%27KKYCOCL871OP%27%2C%27ACORNSI883JP%27%2C%27JUANHH%2A839MG%27%2C%271AQUAAM831PC%27%2C%271PROPPP783NT%27%2C%27NEATPPL817KA%27%2C%274749NI%2A803P4%27%2C%27LISTPLP783DB%27%2C%27ADVANLL000BG%27%2C%27JPSPAP%2A869LL%27%2C%27LEWONSL802JL%27%2C%27ZZZZZZZ000ZZ%27%29&%24limit=5000",
+ "last_modified": "Sat, 26 Dec 2026 15:40:17 GMT",
+ "count": [
+  {
+   "n": "77355"
+  }
+ ],
+ "rows": [
+  {
+   "contractorlicensenumber": "ACEWOWI789M6",
+   "insurancecompany": "West American Ins Co",
+   "effectivedate": "2025-09-23T00:00:00.000",
+   "expirationdate": "2027-09-23T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "AGFLOFL844OW",
+   "insurancecompany": "Houston Casualty Co",
+   "effectivedate": "2025-12-27T00:00:00.000",
+   "expirationdate": "2026-12-27T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "BRANDAC773DO",
+   "insurancecompany": "Ohio Security Ins Co",
+   "effectivedate": "2026-03-16T00:00:00.000",
+   "expirationdate": "2027-03-16T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "BRANDAC773DO",
+   "insurancecompany": "Ohio Security Ins Co",
+   "effectivedate": "2023-03-10T00:00:00.000",
+   "expirationdate": "3025-03-10T00:00:00.000",
+   "canceldate": "2024-03-08T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "CUTTIEF995KD",
+   "insurancecompany": "Country Mutual Ins Co",
+   "effectivedate": "2017-04-27T00:00:00.000",
+   "expirationdate": "2027-04-27T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DESERLL867D8",
+   "insurancecompany": "ALLMERICA FINANCIAL BENEFIT IN",
+   "effectivedate": "2026-11-14T00:00:00.000",
+   "expirationdate": "2027-11-14T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DESERLL867D8",
+   "insurancecompany": "American Family Mutual Insuran",
+   "effectivedate": "2013-07-09T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "insurancecompany": "CLEAR SPRING PROPERTY AND CASU",
+   "effectivedate": "2022-01-05T00:00:00.000",
+   "expirationdate": "2028-01-05T00:00:00.000",
+   "canceldate": "2027-01-05T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "FOXPLPHA644R",
+   "insurancecompany": "National Union Fire Ins of PA",
+   "effectivedate": "2024-04-01T00:00:00.000",
+   "expirationdate": "2027-04-01T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "HANDYCS747LQ",
+   "insurancecompany": "State National Ins Co Inc",
+   "effectivedate": "2026-06-16T00:00:00.000",
+   "expirationdate": "2027-06-16T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "HANDYCS747LQ",
+   "insurancecompany": "State National Ins Co Inc",
+   "effectivedate": "2026-06-16T00:00:00.000",
+   "expirationdate": "2027-06-16T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "JJCONP*099PA",
+   "insurancecompany": "Ohio Security Ins Co",
+   "effectivedate": "2021-10-01T00:00:00.000",
+   "expirationdate": "2027-10-01T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "KKYCOCL871OP",
+   "insurancecompany": "Continental Cas Co",
+   "effectivedate": "2026-09-19T00:00:00.000",
+   "expirationdate": "2027-09-19T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "RICHOHL821DT",
+   "insurancecompany": "Clear Blue Insurance Company",
+   "effectivedate": "2026-01-01T00:00:00.000",
+   "expirationdate": "2027-01-01T00:00:00.000",
+   "canceldate": "2026-12-31T00:00:00.000"
+  }
+ ]
+}

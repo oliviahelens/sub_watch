@@ -1,0 +1,6 @@
+{% macro words(s) -%}
+{{ s.label or s.state|capitalize }}
+{%- endmacro %}
+{% macro ends(s, verb) -%}
+{% if s.until_canceled %}Until canceled{% elif s.until %}{{ {"lapsed": "Ended", "suspended": "Expiration date", "other": "Expiration date"}.get(s.state, verb) }} {{ s.until|day }}{% endif %}
+{%- endmacro %}

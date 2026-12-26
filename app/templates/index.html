@@ -1,0 +1,104 @@
+{% from "_status.html" import words, ends %}
+{% macro cell(label, s, verb) %}
+<td data-label="{{ label }}">
+  <span class="badge {{ s.state|replace(' ', '-') }}">{{ words(s) }}</span>
+  {% if ends(s, verb) %}<span class="date">{{ ends(s, verb) }}</span>{% endif %}
+  {% if s.detail %}<span class="detail">{{ s.detail }}</span>{% endif %}
+</td>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sub Watch: check Washington contractor licenses</title>
+  <meta name="description" content="Paste your subcontractors' Washington license numbers and see what state records show for license, bond and insurance.">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><a class="brand" href="/">Sub Watch</a><span>Washington State</span></header>
+<main>
+  <h1>Check your subs in one paste</h1>
+  <p class="lead">Paste their Washington license numbers. See what state records show for license, insurance and bond. No account, no uploads.</p>
+
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+
+  <form method="post" action="/check" class="paste">
+    <label for="licenses">License numbers <small>up to {{ MAX_LICENSES }}, in any layout</small></label>
+    <textarea id="licenses" name="licenses" rows="{{ 3 if report else 6 }}" maxlength="5000" required spellcheck="false" autocapitalize="characters"
+      placeholder="One per line, or pasted from a spreadsheet">{{ pasted or (report.rows|map(attribute='license_number')|join('\n') if report else '') }}</textarea>
+    <button>{{ "Check again" if report else "Check licenses" }}</button>
+  </form>
+
+  {% if unread %}
+  <div class="notice warn"><strong>We could not read a license number in:</strong>
+    <ul>{% for bit in unread %}<li>{{ bit }}</li>{% endfor %}</ul>
+    License numbers are exactly 12 characters.</div>
+  {% endif %}
+
+  {% if report %}
+  <section aria-labelledby="results">
+    <h2 id="results">State records show</h2>
+    <p class="times">Checked {{ report.checked_at|clock }}.
+      {% if report.refreshed_at %}State data last refreshed {{ report.refreshed_at|clock }}.{% endif %}</p>
+    {% for notice in report.notices %}<p class="notice warn" role="alert">{{ notice }}</p>{% endfor %}
+    <p class="notice plain">{{ DISCLAIMER }}</p>
+    <table>
+      <thead><tr><th>Contractor</th><th>License</th><th>Insurance</th><th>Bond</th></tr></thead>
+      <tbody>
+      {% for row in report.rows %}
+      <tr>
+        <th scope="row">{{ row.name or "Name not available" }}
+          <span class="number">{{ row.license_number }}</span>
+          {% if row.kind %}<span class="detail">{{ row.kind }}</span>{% endif %}
+          <a href="{{ row.official_url }}" target="_blank" rel="noopener">Official record</a></th>
+        {{ cell("License", row.license, "Expires") }}
+        {{ cell("Insurance", row.insurance, "Ends") }}
+        {{ cell("Bond", row.bond, "Ends") }}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="offers">
+  {% if can_email %}
+    <section>
+      <h2>Email this report</h2>
+      {% if sent_to %}<p class="notice good" role="status">Sent to {{ sent_to }}.</p>
+      {% else %}
+      <p>We use your address only to send this report.</p>
+      <form method="post" action="/email">
+        <input type="hidden" name="report_id" value="{{ report_id }}">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" required autocomplete="email" value="{{ email or '' }}">
+        <button>Send report</button>
+        {% if email_error %}<p class="field-error" role="alert">{{ email_error }}</p>{% endif %}
+      </form>
+      {% endif %}
+    </section>
+  {% endif %}
+  {% if can_register %}
+    <section>
+      <h2>Have us check every day</h2>
+      {% if registered %}<p class="notice good" role="status">Thanks. We will write to {{ registered }} once, when monitoring opens.</p>
+      {% else %}
+      <p>Daily monitoring is not open yet. We plan to charge $29 a month for up to 50 subs, with a 14-day free trial. Leave your address and we will write once, when it opens.</p>
+      <form method="post" action="/interest">
+        <input type="hidden" name="report_id" value="{{ report_id }}">
+        <label for="interest-email">Email address</label>
+        <input id="interest-email" name="email" type="email" required autocomplete="email" value="{{ interest_email or sent_to or '' }}">
+        <button>Tell me when it opens</button>
+        {% if interest_error %}<p class="field-error" role="alert">{{ interest_error }}</p>{% endif %}
+      </form>
+      {% endif %}
+    </section>
+  {% endif %}
+  </div>
+  {% endif %}
+</main>
+<footer>
+  <p>Source: Washington State Department of Labor &amp; Industries open data on data.wa.gov. Sub Watch is independent and is not run or endorsed by the state.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,209 @@
+{
+ "fetched_at": "2026-12-26T19:04:09+00:00",
+ "url": "https://data.wa.gov/resource/m8qx-ubtq.json?%24select=contractorlicensenumber%2Ccontractorlicensetypecode%2Ccontractorlicensetypecodedesc%2Ccontractorlicensestatus%2Clicenseexpirationdate%2Ccontractorlicensesuspenddate%2Cubi&%24where=contractorlicensenumber+in%28%27HANDYCS747LQ%27%2C%27FOXPLPHA644R%27%2C%27KENNEEL752BS%27%2C%27CHPCO%2A%2A055MC%27%2C%27JJCONP%2A099PA%27%2C%27RICHOHL821DT%27%2C%27AGFLOFL844OW%27%2C%27DOVELL%2A795BG%27%2C%274DELEEL841OM%27%2C%27ACEWOWI789M6%27%2C%27DESERLL867D8%27%2C%27BRANDAC773DO%27%2C%27CUTTIEF995KD%27%2C%27KKYCOCL871OP%27%2C%27ACORNSI883JP%27%2C%27JUANHH%2A839MG%27%2C%271AQUAAM831PC%27%2C%271PROPPP783NT%27%2C%27NEATPPL817KA%27%2C%274749NI%2A803P4%27%2C%27LISTPLP783DB%27%2C%27ADVANLL000BG%27%2C%27JPSPAP%2A869LL%27%2C%27LEWONSL802JL%27%2C%27ZZZZZZZ000ZZ%27%29&%24limit=5000",
+ "last_modified": "Sat, 26 Dec 2026 15:38:32 GMT",
+ "count": [
+  {
+   "n": "162070"
+  }
+ ],
+ "rows": [
+  {
+   "contractorlicensenumber": "1AQUAAM831PC",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "OUT OF BUSINESS",
+   "licenseexpirationdate": "2025-10-03T00:00:00.000",
+   "ubi": "600471418"
+  },
+  {
+   "contractorlicensenumber": "1PROPPP783NT",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "EXPIRED",
+   "licenseexpirationdate": "2024-08-30T00:00:00.000",
+   "contractorlicensesuspenddate": "2023-10-21T00:00:00.000",
+   "ubi": "604938546"
+  },
+  {
+   "contractorlicensenumber": "4749NI*803P4",
+   "contractorlicensetypecode": "EC",
+   "contractorlicensetypecodedesc": "ELECTRICAL CONTRACTOR",
+   "contractorlicensestatus": "INACTIVE",
+   "licenseexpirationdate": "2022-10-26T00:00:00.000",
+   "ubi": "604386049"
+  },
+  {
+   "contractorlicensenumber": "4DELEEL841OM",
+   "contractorlicensetypecode": "EC",
+   "contractorlicensetypecodedesc": "ELECTRICAL CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-09-17T00:00:00.000",
+   "ubi": "604033343"
+  },
+  {
+   "contractorlicensenumber": "ACEWOWI789M6",
+   "contractorlicensetypecode": "PC",
+   "contractorlicensetypecodedesc": "PLUMBING CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-09-23T00:00:00.000",
+   "ubi": "604739579"
+  },
+  {
+   "contractorlicensenumber": "ACORNSI883JP",
+   "contractorlicensetypecode": "LC",
+   "contractorlicensetypecodedesc": "ELEVATOR CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-04-03T00:00:00.000",
+   "ubi": "602948910"
+  },
+  {
+   "contractorlicensenumber": "ADVANLL000BG",
+   "contractorlicensetypecode": "EC",
+   "contractorlicensetypecodedesc": "ELECTRICAL CONTRACTOR",
+   "contractorlicensestatus": "PASSED AWAY",
+   "licenseexpirationdate": "2024-01-10T00:00:00.000",
+   "ubi": "601998351"
+  },
+  {
+   "contractorlicensenumber": "AGFLOFL844OW",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-09-16T00:00:00.000",
+   "ubi": "603511500"
+  },
+  {
+   "contractorlicensenumber": "BRANDAC773DO",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-03-24T00:00:00.000",
+   "ubi": "605023240"
+  },
+  {
+   "contractorlicensenumber": "CHPCO**055MC",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2027-09-21T00:00:00.000",
+   "ubi": "600405374"
+  },
+  {
+   "contractorlicensenumber": "CUTTIEF995KD",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-08-22T00:00:00.000",
+   "ubi": "602118245"
+  },
+  {
+   "contractorlicensenumber": "DESERLL867D8",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2027-12-29T00:00:00.000",
+   "ubi": "603378480"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2027-10-29T00:00:00.000",
+   "ubi": "604626544"
+  },
+  {
+   "contractorlicensenumber": "FOXPLPHA644R",
+   "contractorlicensetypecode": "PC",
+   "contractorlicensetypecodedesc": "PLUMBING CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-07-19T00:00:00.000",
+   "ubi": "604833538"
+  },
+  {
+   "contractorlicensenumber": "HANDYCS747LQ",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-06-18T00:00:00.000",
+   "ubi": "606237921"
+  },
+  {
+   "contractorlicensenumber": "JJCONP*099PA",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2027-10-01T00:00:00.000",
+   "ubi": "601344009"
+  },
+  {
+   "contractorlicensenumber": "JPSPAP*869LL",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "RESTORED FROM ARCHIVED",
+   "licenseexpirationdate": "2018-08-25T00:00:00.000",
+   "contractorlicensesuspenddate": "2017-04-12T00:00:00.000",
+   "ubi": "603409407"
+  },
+  {
+   "contractorlicensenumber": "JUANHH*839MG",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "RE-LICENSED",
+   "licenseexpirationdate": "2021-07-07T00:00:00.000",
+   "ubi": "604144929"
+  },
+  {
+   "contractorlicensenumber": "KENNEEL752BS",
+   "contractorlicensetypecode": "EC",
+   "contractorlicensetypecodedesc": "ELECTRICAL CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2029-01-10T00:00:00.000",
+   "ubi": "605371162"
+  },
+  {
+   "contractorlicensenumber": "KKYCOCL871OP",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2027-09-20T00:00:00.000",
+   "contractorlicensesuspenddate": "2026-07-01T00:00:00.000",
+   "ubi": "603330822"
+  },
+  {
+   "contractorlicensenumber": "LEWONSL802JL",
+   "contractorlicensetypecode": "EC",
+   "contractorlicensetypecodedesc": "ELECTRICAL CONTRACTOR",
+   "contractorlicensestatus": "REVOKED DUE DEPT ERR",
+   "licenseexpirationdate": "2022-04-13T00:00:00.000",
+   "contractorlicensesuspenddate": "2021-04-12T00:00:00.000",
+   "ubi": "604451149"
+  },
+  {
+   "contractorlicensenumber": "LISTPLP783DB",
+   "contractorlicensetypecode": "PC",
+   "contractorlicensetypecodedesc": "PLUMBING CONTRACTOR",
+   "contractorlicensestatus": "SUPERCEDED",
+   "licenseexpirationdate": "2024-02-22T00:00:00.000",
+   "ubi": "604531746"
+  },
+  {
+   "contractorlicensenumber": "NEATPPL817KA",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "SUSPENDED",
+   "licenseexpirationdate": "2027-05-01T00:00:00.000",
+   "contractorlicensesuspenddate": "2026-12-24T00:00:00.000",
+   "ubi": "604277972"
+  },
+  {
+   "contractorlicensenumber": "RICHOHL821DT",
+   "contractorlicensetypecode": "CC",
+   "contractorlicensetypecodedesc": "CONSTRUCTION CONTRACTOR",
+   "contractorlicensestatus": "ACTIVE",
+   "licenseexpirationdate": "2028-07-30T00:00:00.000",
+   "ubi": "604215787"
+  }
+ ]
+}

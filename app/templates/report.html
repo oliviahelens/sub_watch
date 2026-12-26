@@ -1,0 +1,18 @@
+{% from "_status.html" import words, ends %}
+{% set colors = {"active": "#1c6b3c", "expiring": "#8a5300", "lapsed": "#a32020", "suspended": "#a32020"} %}
+{% macro cell(s, verb) %}<td style="padding:10px;border-top:1px solid #d8dcd9;vertical-align:top">
+<strong style="color:{{ colors.get(s.state, '#4a524d') }}">{{ words(s) }}</strong>{% if ends(s, verb) %}<br>{{ ends(s, verb) }}{% endif %}{% if s.detail %}<br><span style="color:#4a524d;font-size:13px">{{ s.detail }}</span>{% endif %}</td>{% endmacro %}
+<!doctype html>
+<html lang="en"><body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.45;color:#1b211d">
+<h1 style="font-size:20px">What Washington state records show</h1>
+<p>Checked {{ report.checked_at|clock }}.{% if report.refreshed_at %} State data last refreshed {{ report.refreshed_at|clock }}.{% endif %}</p>
+{% for notice in report.notices %}<p><strong>{{ notice }}</strong></p>{% endfor %}
+<p>{{ DISCLAIMER }}</p>
+<table style="border-collapse:collapse;width:100%;font-size:14px">
+<tr>{% for h in ("Contractor", "License", "Insurance", "Bond") %}<th style="padding:10px;text-align:left">{{ h }}</th>{% endfor %}</tr>
+{% for row in report.rows %}<tr>
+<td style="padding:10px;border-top:1px solid #d8dcd9;vertical-align:top"><strong>{{ row.name or "Name not available" }}</strong><br>{{ row.license_number }}<br><a href="{{ row.official_url }}">Official record</a></td>
+{{ cell(row.license, "Expires") }}{{ cell(row.insurance, "Ends") }}{{ cell(row.bond, "Ends") }}</tr>{% endfor %}
+</table>
+<p style="color:#4a524d;font-size:13px">You are getting this once because someone entered this address at Sub Watch. Source: Washington State Department of Labor &amp; Industries open data on data.wa.gov. Sub Watch is independent and is not run or endorsed by the state.</p>
+</body></html>

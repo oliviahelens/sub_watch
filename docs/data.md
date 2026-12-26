@@ -1,6 +1,6 @@
 # Washington L&I contractor data
 
-Measured 25 December 2026 (Pacific) with `scripts/phase0.py`, which reproduces the
+Measured 25-26 December 2026 (Pacific) with `scripts/phase0.py`, which reproduces the
 coverage figures. Items marked *(one-off)* came from ad hoc analysis the same day.
 
 ## Datasets
@@ -47,8 +47,11 @@ General also holds addresses, phone numbers and owner names. We do not need them
   contractors only. No row means "not filed with L&I", not "uninsured".
 - 1,691 of the electrical licenses without insurance rows share a UBI with an insured
   active construction license *(one-off)*.
-- No bond row does not mean no bond. L&I's lookup has a separate section for savings
-  pledged in place of a bond, and that is not in the open data.
+- No row does not mean no cover. Contractors can pledge savings instead of a bond or
+  insurance, and that is only on L&I's lookup page. All 5 active licenses without a bond
+  row in the sample had pledged savings, as had 1 of the 2 without an insurance row.
+- An active license whose only listed bond ended long ago is probably the same case, so
+  the app does not call it a lapse.
 - Several policies: 7.68% of active construction licenses have more than one policy row,
   4.76% have more than one in force. 76% have more than one bond row, mostly history
   *(one-off)*.
@@ -57,11 +60,12 @@ General also holds addresses, phone numbers and owner names. We do not need them
 
 1. **Lapsed insurance disappears.** No listed policy has an expiry before today. None of
    the 9,821 suspended or 61,660 expired licenses has any insurance or bond row. A lapse
-   shows up as a vanished row and usually a `SUSPENDED` license, with no reason given.
-   We can only name the lapsed policy if we saved a snapshot beforehand.
-2. **The 10% insurance test is close to automatic.** RCW 18.27.050 suspends a construction
-   registration when its insurance ends, so active licenses are insured almost by
-   definition. (Read in search excerpts, not at the source.)
+   shows up as a vanished row, then a `SUSPENDED` license, with no reason given. We can
+   only name the lapsed policy if we saved a snapshot beforehand.
+2. **The insurance row goes first, the license status follows.** 41 active licenses had a
+   policy ending 26 December. That morning 21 of them had no insurance row and all 41 were
+   still `ACTIVE` *(one-off)*. L&I suspends for this (RCW 18.27.050, read in search
+   excerpts only), which also makes the 10% insurance test close to automatic.
 3. **Bonds rarely have an expiry.** Open bonds say `Until Canceled`. Only 97 rows had a
    future `bondcanceldate` *(one-off)*.
 4. **Reloads are not atomic, as far as row timestamps show.** Each refresh recreates every
@@ -77,14 +81,22 @@ General also holds addresses, phone numbers and owner names. We do not need them
 7. **Bad dates exist:** 102 blank policy expiries, and years such as 5023 and 2224.
    Treat these as `data unavailable`, never as covered.
 
+8. **Early renewals are hidden.** The newest insurance start date equals the day of the
+   reload, on both days checked, so policies appear to be left out until they start. One
+   sampled license had a renewal on L&I's page a week before it could appear here. About
+   22% of new policies since October were filed more than 3 days before they started
+   *(one-off)*. "Expiring" notices must say a renewal may already be filed.
+
 ## Freshness
 
 - **Stated:** three times a day. General 7:30 a.m., 12:15 p.m., 5:15 p.m.; Bond and
   Insurance 8:00 a.m., 12:15 p.m., 5:15 p.m.
 - **Observed:** all three reloaded 12:33-12:39 p.m. on Christmas Day. The newest
   suspension and policy update were both dated the day before.
-- **So:** changes in L&I's system seem to reach the open data within about a day. This is
-  inferred from dates inside the data. Lag against the official lookup is **not measured**.
+- **Day to day:** reloaded again at 7:34-7:40 a.m. on Saturday 26 December, with 5 new
+  suspensions, all dated the day before.
+- **So:** suspensions and lapses reach the open data within about a day. Renewals filed
+  early do not (trap 8).
 - **Before L&I knows:** for 2026 policy cancellations still listed, 2.7% were last updated
   more than 3 days after the cancel date *(one-off)*.
 
@@ -103,9 +115,20 @@ Lookup link format:
 
 ## Match rate against the official lookup
 
-**Pending a human check.** `scripts/phase0.py` writes `out/phase0_sample.csv` (30 active,
-10 suspended, 10 expired) with a lookup link and blank Y/N columns. The file is not
-committed because it names real contractors and this repository is public.
+The 50 sampled licenses were compared with L&I's lookup page on 26 December 2026. This
+was a one-time check approved by the owner. It is not part of the product and its code is
+not kept.
 
-One record was compared by script before the Access Agreement was read. License status and
-expiry, the current policy and both bonds matched.
+| | Active (30) | Suspended (10) | Expired (10) |
+|---|---|---|---|
+| License status and dates | 30 | 10 | 10 |
+| Current insurance | 29 | 10 | 7 |
+| Open bonds | 30 | 0 | 6 |
+
+- The one active mismatch is the early renewal in trap 8.
+- Suspended and expired mismatches are records L&I still shows but the open data drops.
+- All 10 suspended licenses had an open bond and no current insurance on L&I's page.
+- L&I's page has no insurance section for electrical contractors.
+
+`scripts/phase0.py` rebuilds the sample as `out/phase0_sample.csv`. It is not committed
+because it names real contractors and this repository is public.

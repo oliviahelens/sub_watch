@@ -1,0 +1,198 @@
+{
+ "fetched_at": "2026-12-26T19:04:11+00:00",
+ "url": "https://data.wa.gov/resource/bzff-4fmt.json?%24select=contractorlicensenumber%2Cbondfirmname%2Cbondeffectivedate%2Cbondexpirationdate%2Cbondcanceldate&%24where=contractorlicensenumber+in%28%27HANDYCS747LQ%27%2C%27FOXPLPHA644R%27%2C%27KENNEEL752BS%27%2C%27CHPCO%2A%2A055MC%27%2C%27JJCONP%2A099PA%27%2C%27RICHOHL821DT%27%2C%27AGFLOFL844OW%27%2C%27DOVELL%2A795BG%27%2C%274DELEEL841OM%27%2C%27ACEWOWI789M6%27%2C%27DESERLL867D8%27%2C%27BRANDAC773DO%27%2C%27CUTTIEF995KD%27%2C%27KKYCOCL871OP%27%2C%27ACORNSI883JP%27%2C%27JUANHH%2A839MG%27%2C%271AQUAAM831PC%27%2C%271PROPPP783NT%27%2C%27NEATPPL817KA%27%2C%274749NI%2A803P4%27%2C%27LISTPLP783DB%27%2C%27ADVANLL000BG%27%2C%27JPSPAP%2A869LL%27%2C%27LEWONSL802JL%27%2C%27ZZZZZZZ000ZZ%27%29&%24limit=5000",
+ "last_modified": "Sat, 26 Dec 2026 15:34:03 GMT",
+ "count": [
+  {
+   "n": "177013"
+  }
+ ],
+ "rows": [
+  {
+   "contractorlicensenumber": "4DELEEL841OM",
+   "bondfirmname": "Western Surety Co",
+   "bondeffectivedate": "2016-09-14T00:00:00.000",
+   "bondcanceldate": "2027-01-02T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "ACEWOWI789M6",
+   "bondfirmname": "State Farm Fire & Cas Co",
+   "bondeffectivedate": "2022-08-01T00:00:00.000",
+   "bondcanceldate": "2023-06-23T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "ADVANLL000BG",
+   "bondfirmname": "RLI INS CO",
+   "bondeffectivedate": "2010-01-10T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "ADVANLL000BG",
+   "bondfirmname": "CBIC",
+   "bondeffectivedate": "2000-01-07T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "AGFLOFL844OW",
+   "bondfirmname": "American Contractors Indem CO",
+   "bondeffectivedate": "2024-07-22T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "AGFLOFL844OW",
+   "bondfirmname": "American Contractors Indem CO",
+   "bondeffectivedate": "2020-09-05T00:00:00.000",
+   "bondcanceldate": "2024-07-22T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "BRANDAC773DO",
+   "bondfirmname": "Nationwide Mutual Ins Co",
+   "bondeffectivedate": "2026-03-17T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "BRANDAC773DO",
+   "bondfirmname": "NORTH RIVER INSURANCE COMPANY THE",
+   "bondeffectivedate": "2023-03-08T00:00:00.000",
+   "bondcanceldate": "2024-04-11T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "CHPCO**055MC",
+   "bondfirmname": "Contractors Bonding & Insurance Co",
+   "bondeffectivedate": "2025-09-21T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "CHPCO**055MC",
+   "bondfirmname": "Contractors Bonding & Insurance Co",
+   "bondeffectivedate": "2002-06-26T00:00:00.000",
+   "bondexpirationdate": "09/21/2025"
+  },
+  {
+   "contractorlicensenumber": "CUTTIEF995KD",
+   "bondfirmname": "Contractors Bonding & Insurance Co",
+   "bondeffectivedate": "2024-08-22T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "CUTTIEF995KD",
+   "bondfirmname": "Contractors Bonding & Insurance Co",
+   "bondeffectivedate": "2008-04-27T00:00:00.000",
+   "bondexpirationdate": "08/01/2224"
+  },
+  {
+   "contractorlicensenumber": "DESERLL867D8",
+   "bondfirmname": "Nationwide Mutual Ins Co",
+   "bondeffectivedate": "2025-06-18T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "DESERLL867D8",
+   "bondfirmname": "NGM Insurance Company",
+   "bondeffectivedate": "2021-05-15T00:00:00.000",
+   "bondcanceldate": "2025-06-18T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DESERLL867D8",
+   "bondfirmname": "Western Surety Co",
+   "bondeffectivedate": "2013-05-15T00:00:00.000",
+   "bondcanceldate": "2021-07-20T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "bondfirmname": "Nationwide Mutual Ins Co",
+   "bondeffectivedate": "2026-01-05T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "bondfirmname": "NORTH RIVER INSURANCE COMPANY THE",
+   "bondeffectivedate": "2025-01-05T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "bondfirmname": "Western Surety Co",
+   "bondeffectivedate": "2024-01-05T00:00:00.000",
+   "bondcanceldate": "2025-03-01T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "bondfirmname": "NORTH RIVER INSURANCE COMPANY THE",
+   "bondeffectivedate": "2023-01-05T00:00:00.000",
+   "bondcanceldate": "2024-01-06T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "bondfirmname": "HARTFORD INSURANCE CO THE MIDWEST",
+   "bondeffectivedate": "2022-01-05T00:00:00.000",
+   "bondcanceldate": "2023-01-05T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "DOVELL*795BG",
+   "bondfirmname": "Navigators Ins Co",
+   "bondeffectivedate": "2021-01-05T00:00:00.000",
+   "bondcanceldate": "2022-01-05T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "FOXPLPHA644R",
+   "bondfirmname": "Lexington National Insurance Corporation",
+   "bondeffectivedate": "2024-07-02T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "HANDYCS747LQ",
+   "bondfirmname": "Western Surety Co",
+   "bondeffectivedate": "2026-06-15T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "KENNEEL752BS",
+   "bondfirmname": "Travelers Cas and Surety Co of America",
+   "bondeffectivedate": "2025-01-09T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "KKYCOCL871OP",
+   "bondfirmname": "RLI Ins Co",
+   "bondeffectivedate": "2025-09-09T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "KKYCOCL871OP",
+   "bondfirmname": "Lexon Ins Co",
+   "bondeffectivedate": "2024-07-01T00:00:00.000",
+   "bondcanceldate": "2025-11-18T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "KKYCOCL871OP",
+   "bondfirmname": "Lexon Ins Co",
+   "bondeffectivedate": "2019-09-19T00:00:00.000",
+   "bondexpirationdate": "07/01/2024"
+  },
+  {
+   "contractorlicensenumber": "LEWONSL802JL",
+   "bondfirmname": "Navigators Ins Co",
+   "bondeffectivedate": "2020-04-09T00:00:00.000",
+   "bondcanceldate": "2021-05-29T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "LISTPLP783DB",
+   "bondfirmname": "Western Surety Co",
+   "bondeffectivedate": "2022-02-15T00:00:00.000",
+   "bondcanceldate": "2026-04-21T00:00:00.000"
+  },
+  {
+   "contractorlicensenumber": "RICHOHL821DT",
+   "bondfirmname": "Ohio Cas Ins Co",
+   "bondeffectivedate": "2024-07-01T00:00:00.000",
+   "bondexpirationdate": "Until Canceled"
+  },
+  {
+   "contractorlicensenumber": "RICHOHL821DT",
+   "bondfirmname": "Ohio Cas Ins Co",
+   "bondeffectivedate": "2018-03-15T00:00:00.000",
+   "bondexpirationdate": "07/01/2024"
+  }
+ ]
+}

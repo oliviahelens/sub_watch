@@ -44,9 +44,9 @@ def day(value):
 
 
 def in_force_insurance(row, today):
-    """Blank expiry is unknown, so it does not count as in force."""
+    """Cover ends at the start of its expiry date. A blank expiry is unknown, so not in force."""
     cancel = day(row.get("canceldate"))
-    return day(row.get("expirationdate")) >= today and (not cancel or cancel > today)
+    return day(row.get("expirationdate")) > today and (not cancel or cancel > today)
 
 
 def verify_url(ubi, lic):
