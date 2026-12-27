@@ -38,7 +38,7 @@ twice is harmless.
 ```
 
 Point a free uptime monitor at `<APP_URL>/healthz`. It answers 503, with the reason, when the daily check is overdue,
-alerts are on hold, email is stuck or the database is down. This is the only thing that notices if the whole host or
+alerts are on hold, an email did not arrive or the database is down. This is the only thing that notices if the whole host or
 the email account stops working.
 
 ## What the owner hears about
@@ -46,10 +46,10 @@ the email account stops working.
 | Email | What to do |
 |---|---|
 | Alerts are paused: the state's data has a problem | Usually nothing. It retries hourly. If it lasts a day, see whether the dataset has changed on data.wa.gov |
-| All alerts are on hold | Compare a few changed licenses with L&I's lookup. If they are real, run `release`. If not, wait: the state's next good copy clears them, then run `release` |
+| All alerts are on hold | Compare a few changed licenses with L&I's lookup. If they are real, run `release`. If not, wait for the state's next good copy and run `release`: changes that went away are dropped, never sent |
 | Some state records could not be read | A new status or date format. The code needs an update |
 | An email may not have arrived | Check the email provider's log. If it never went, run `resend` with its number |
-| An email was refused | The address is bad. The customer is not getting alerts |
+| An email was refused | The mail server rejected the address. That customer is not getting alerts. Fix the address with them, then run `resend` |
 | A customer could not reach the payment page | The message has Stripe's reason |
 | A customer may be paying twice | Cancel and refund one in Stripe |
 | The ... step failed | A bug. The step is retried every hour |

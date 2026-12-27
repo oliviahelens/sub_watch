@@ -13,7 +13,7 @@
 {% endif %}
 {% endmacro %}
 {% if fresh %}
-We checked your {{ total }} sub{{ "" if total == 1 else "s" }} against state records on {{ good_days }} of the last 7 days, most recently {{ checked|clock }}.
+The daily check of your {{ total }} sub{{ "" if total == 1 else "s" }} worked on {{ good_days }} of the last {{ due_days }} day{{ "" if due_days == 1 else "s" }}, most recently {{ checked|clock }}.
 {% else %}
 We could not get good data from the state today, so this is not an all-clear. {% if checked %}The last good check was {{ checked|clock }}, and what follows is from then.{% else %}No check has worked yet.{% endif %}
 

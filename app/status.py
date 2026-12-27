@@ -109,10 +109,15 @@ class _Cover:
     readable: bool
 
 
+def _sane_start(start, today):
+    """Future starts are real, but only by weeks. Further out is a typo, not a gap in cover."""
+    return start is None or (start - today).days <= 366
+
+
 def _insurance_cover(row, today):
     start, expires = parse_day(row.get("effectivedate")), parse_day(row.get("expirationdate"))
     cancel = parse_day(row.get("canceldate"))
-    if row.get("canceldate") and cancel is None:
+    if not _sane_start(start, today) or (row.get("canceldate") and cancel is None):
         return _Cover(start, None, False)
     if cancel and (cancel <= today or expires is None):
         return _Cover(start, cancel, True)
@@ -125,11 +130,14 @@ def _bond_cover(row, today):
     start = parse_day(row.get("bondeffectivedate"))
     expiry_text, cancel_text = (row.get("bondexpirationdate") or "").strip(), row.get("bondcanceldate")
     ends = [parse_day(t) for t in (expiry_text, cancel_text) if t and t != "Until Canceled"]
-    if any(not _believable(d, today) for d in ends):
+    if not _sane_start(start, today) or any(not _believable(d, today) for d in ends):
         return _Cover(start, None, False)
     if ends:
         return _Cover(start, min(ends), True)
     return _Cover(start, None, expiry_text == "Until Canceled")
+
+
+JUDGES = {"policy": _insurance_cover, "bond": _bond_cover}
 
 
 def _cover_status(covers, today, noun, missing, license_active, expiring_note=""):
@@ -153,11 +161,9 @@ def _cover_status(covers, today, noun, missing, license_active, expiring_note=""
         start = min(c.start for c in readable if c.start and c.start > today)
         return Status(DATA_UNAVAILABLE, detail=f"The {noun} on file does not start until {fmt(start)}.", since=start)
     end = max(c.end for c in covers)
-    ended = f"The last {noun} listed ended {fmt(end)}"
     if license_active and (today - end).days > RECENT_LAPSE_DAYS:
-        return Status(DATA_UNAVAILABLE, detail=f"{ended}, but the license is still active. The contractor "
-                      "may have pledged savings instead. Check the official record.")
-    return Status(LAPSED, end, detail=f"{ended}.")
+        return Status(DATA_UNAVAILABLE, detail=_long_gone(noun, end))
+    return Status(LAPSED, end, detail=f"The last {noun} listed ended {fmt(end)}.")
 
 
 def _is_active(license_row):
@@ -202,24 +208,58 @@ def bond_status(license_row, rows, today):
                          _is_active(license_row))
 
 
-def remember(current, previous, rows, license_row, today, noun):
-    """Explain an empty list using what the last check saw.
+def lost_cover(before, before_rows, before_day, rows, today, noun):
+    """What became of cover that was in force before, now that none is.
 
-    The state deletes a policy's record when it ends, so on its own an empty list means
-    nothing. But if we saw a policy ending on a date that has now passed, and the license
-    is still active, the record we hold is the evidence of a lapse.
+    The state deletes some records when cover ends and leaves others behind for years, so
+    counting what is left says nothing. This looks for the record that was in force:
+    LAPSED with a date if we know when it ended, otherwise DATA_UNAVAILABLE with a reason.
+    None means a record has become unreadable, so nobody can tell.
     """
-    if rows or previous is None or not _is_active(license_row):
+    judge = JUDGES[noun]
+    old = {_key(r): judge(r, before_day) for r in before_rows}
+    now = {_key(r): judge(r, today) for r in rows}
+    if any(not c.readable and (k not in old or old[k].readable) for k, c in now.items()):
+        return None
+    starts = [c.start for c in now.values() if c.readable and c.start and c.start > today]
+    if starts:
+        return Status(DATA_UNAVAILABLE, detail=f"The {noun} on file does not start until {fmt(min(starts))}.",
+                      since=min(starts))
+    ran = {c.start for c in old.values() if c.readable and (c.start is None or c.start <= before_day)
+           and (c.end is None or c.end > before_day)}
+    had_ended = {k for k, c in old.items() if c.end and c.end <= before_day}
+    ended = [c.end for k, c in now.items()      # the same record, now with an end date
+             if c.readable and c.end and c.end <= today and c.start in ran and k not in had_ended]
+    if not ended and before.until and before.until <= today:
+        ended = [before.until]
+    if ended:
+        return Status(LAPSED, max(ended), detail=f"The {noun} last listed ended {fmt(max(ended))}, and none is in "
+                      "force now. A renewal may have been filed late.")
+    through = f", which ran to {fmt(before.until)}," if before.until else ""
+    return Status(DATA_UNAVAILABLE, detail=f"The {noun} listed earlier{through} is no longer listed.")
+
+
+def _key(row):
+    return tuple(sorted((k, v) for k, v in row.items() if v is not None))
+
+
+def remember(current, before, before_rows, before_day, rows, license_row, today, noun):
+    """The status to show: `current`, unless what we saw last time explains it better."""
+    if in_force(current) or before is None or not _is_active(license_row):
         return current
-    if in_force(previous):
-        if previous.until and previous.until <= today:
-            return Status(LAPSED, previous.until, detail=f"The {noun} last listed ended {fmt(previous.until)}, "
-                          "and none is listed now. A renewal may have been filed late.")
-        through = f", which ran to {fmt(previous.until)}," if previous.until else ""
-        return Status(DATA_UNAVAILABLE, detail=f"The {noun} listed earlier{through} is no longer listed.")
-    if previous.state == LAPSED and (today - previous.until).days <= RECENT_LAPSE_DAYS:
-        return previous
-    return current
+    if not in_force(before) and before.state != LAPSED:
+        return current
+    fate = lost_cover(before, before_rows, before_day, rows, today, noun)
+    if fate is None:
+        return current
+    if fate.state == LAPSED and (today - fate.until).days > RECENT_LAPSE_DAYS:
+        return Status(DATA_UNAVAILABLE, detail=_long_gone(noun, fate.until))
+    return fate
+
+
+def _long_gone(noun, end):
+    return (f"The last {noun} listed ended {fmt(end)}, but the license is still active. The contractor "
+            "may have pledged savings instead. Check the official record.")
 
 
 def to_json(s):

@@ -80,12 +80,17 @@ General also holds addresses, phone numbers and owner names. We do not need them
    open data".
 7. **Bad dates exist:** 102 blank policy expiries, and years such as 5023 and 2224.
    Treat these as `data unavailable`, never as covered.
-
 8. **Early renewals are hidden.** The newest insurance start date equals the day of the
    reload, on both days checked, so policies appear to be left out until they start. One
    sampled license had a renewal on L&I's page a week before it could appear here. About
    22% of new policies since October were filed more than 3 days before they started
    *(one-off)*. "Expiring" notices must say a renewal may already be filed.
+9. **Old records are left behind.** Of the active licenses that have any, 7% list more than
+   one policy and 71% more than one bond, mostly ones canceled years ago *(one-off)*. So
+   "no rows left" is the wrong test for a lapse. Ask what became of the record that was in
+   force. Replaying the alert logic from the 25 to the 26 December copy of all 76,328
+   active licenses gave 5 suspensions and 23 policy or bond lapses, 2 of which had left
+   old rows behind *(one-off)*.
 
 ## Freshness
 

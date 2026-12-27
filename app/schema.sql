@@ -40,7 +40,7 @@ create table if not exists sessions (
 
 create table if not exists job_runs (
     id bigint generated always as identity primary key,
-    job text not null,
+    job text not null check (job in ('daily', 'confirm')),
     run_date date not null,                             -- the day in Washington
     started_at timestamptz not null,
     status text not null check (status in ('ok', 'failed', 'held')),
@@ -50,7 +50,7 @@ create table if not exists job_runs (
     totals jsonb,                                       -- statewide counts, to spot bad data
     released_at timestamptz                             -- when the owner released a hold
 );
-create unique index if not exists one_daily_run on job_runs (job, run_date) where status <> 'failed';
+create unique index if not exists one_daily_run on job_runs (run_date) where job = 'daily' and status <> 'failed';
 
 -- What the state said about a license, and what we made of it. Never changed afterwards,
 -- so any alert can be traced to the records behind it.
@@ -94,7 +94,7 @@ create table if not exists emails (
     body_html text not null,
     created_at timestamptz not null default now(),
     status text not null default 'queued'
-        check (status in ('queued', 'sending', 'sent', 'refused', 'unknown')),
+        check (status in ('queued', 'sending', 'sent', 'refused', 'unknown', 'withdrawn')),
     claimed_at timestamptz,
     sent_at timestamptz,
     error text not null default ''

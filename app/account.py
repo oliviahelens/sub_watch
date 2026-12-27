@@ -125,15 +125,14 @@ def account_page(request, customer, code=200, **extra):
                               where a.customer_id = %s and a.status = 'emailed' order by a.id desc limit 20""",
                            (customer["id"],)).fetchall()
         last = notify.last_good_check(c)
-        newest = c.execute("""select status, released_at from job_runs where job = 'daily'
-                              order by id desc limit 1""").fetchone()
+        held, newest = monitor.on_hold(c), monitor.newest_run(c)
     subs = [{"watch": w, "snap": current.get(w["license_number"]),
              "name": notify.name_of(current.get(w["license_number"]), "Name not available"),
              "link": notify.link_of(current.get(w["license_number"]), w["license_number"])} for w in watches]
     subs.sort(key=lambda s: [not part for part in notify.rank(s["snap"])])      # problems first, then dates
     on = customer["subscription_status"] in monitor.MONITORED
     since = max(filter(None, (last, customer["monitored_since"])), default=None)
-    problem = on and ("held" if newest and newest["status"] == "held" and not newest["released_at"] else
+    problem = on and ("held" if held else
                       "down" if (newest and newest["status"] == "failed") or now() - since > notify.OVERDUE else None)
     return templates.TemplateResponse(request, "account.html", {
         "customer": customer, "subs": subs, "on": on, "waiting": waiting, "alerts": alerts, "last": last,
@@ -203,9 +202,7 @@ def go_to_stripe(request: Request):
     if customer is None:
         return to("/signin")
     try:
-        if customer["subscription_status"] in (*monitor.MONITORED, "unpaid", "incomplete", "paused"):
-            return to(billing.portal_url(customer))
-        return to(billing.checkout_url(db.connect, customer))
+        return to(billing.start_url(db.connect, customer, now()))
     except (stripe.StripeError, billing.NotReady) as error:
         with db.connect() as c:
             outbox.tell_owner(c, f"checkout:{now():%Y-%m-%d}", "A customer could not reach the payment page",

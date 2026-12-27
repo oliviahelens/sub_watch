@@ -6,7 +6,7 @@ from . import feed, monitor, outbox, status
 
 OVERDUE = timedelta(hours=27)   # a daily check that is this late has gone wrong
 DAILY_HOUR = 9          # after the state's morning reload, which has finished by 8
-WEEKLY_DEADLINE = 17    # on Monday, by when we write even if the check has not worked
+WEEKLY_DEADLINE = 17    # by when we write even if the day's check has not worked
 
 
 def name_of(snapshot, number):
@@ -26,13 +26,15 @@ def send_alerts(c, now):
     today = now.astimezone(feed.PACIFIC).date()
     alerts = c.execute("""select a.*, u.email, u.subscription_status from alerts a join customers u on u.id = a.customer_id
                           where a.status = 'confirmed' order by a.kind = 'reminder', a.id for update of a""").fetchall()
+    newest_reminder = {(a["watched_id"], a["part"]): a["id"] for a in alerts if a["kind"] == "reminder"}
     current = monitor.latest(c, {a["license_number"] for a in alerts})
     first = monitor.snapshots(c, {a["first_snapshot_id"] for a in alerts})
     by_customer = defaultdict(list)
     for a in alerts:
         snap = current[a["license_number"]]
         outdated = a["kind"] == "reminder" and (
-            a["until"] < today or snap["statuses"][a["part"]].until != a["until"])
+            a["until"] < today or snap["statuses"][a["part"]].until != a["until"]
+            or newest_reminder[a["watched_id"], a["part"]] != a["id"])      # two can pile up during a hold
         if outdated or a["subscription_status"] not in monitor.MONITORED:
             c.execute("update alerts set status = 'dropped' where id = %s", (a["id"],))
             continue
@@ -66,12 +68,10 @@ def send_weekly(c, now):
     week_start = datetime.combine(monday, time(0), feed.PACIFIC)
     checked = last_good_check(c)
     fresh = checked is not None and checked.astimezone(feed.PACIFIC).date() == local.date() and not monitor.on_hold(c)
-    overdue = local >= datetime.combine(monday, time(WEEKLY_DEADLINE), feed.PACIFIC)
+    overdue = local.hour >= WEEKLY_DEADLINE     # by then today's check has had its chance
     if not fresh and not overdue:
         return
     week = f"{monday:%G-W%V}"
-    good_days = c.execute(f"""select count(distinct run_date) as n from job_runs where {GOOD_RUN} and run_date > %s and run_date <= %s""",
-                          (local.date() - timedelta(days=7), local.date())).fetchone()["n"]
     customers = c.execute("""select * from customers u where subscription_status = any(%s) and not exists
                              (select 1 from emails where dedupe_key = 'weekly:' || u.id || ':' || %s)
                              and monitored_since < %s""", (list(monitor.MONITORED), week, week_start)).fetchall()
@@ -87,7 +87,16 @@ def send_weekly(c, now):
         groups = summarize(watches, current, waiting)
         subject = weekly_subject(groups, len(watches), fresh)
         outbox.queue(c, f"weekly:{customer['id']}:{week}", customer["email"], subject, "weekly", customer["id"],
-                     groups=groups, total=len(watches), fresh=fresh, checked=checked, good_days=good_days)
+                     groups=groups, total=len(watches), fresh=fresh, checked=checked,
+                     **days_checked(c, customer["monitored_since"].astimezone(feed.PACIFIC), local))
+
+
+def days_checked(c, since, local):
+    """On how many of the last seven days, or of the days since they joined, the check worked."""
+    first = max(since.date() + timedelta(days=since.hour >= DAILY_HOUR), local.date() - timedelta(days=6))
+    good = c.execute(f"""select count(distinct run_date) as n from job_runs where {GOOD_RUN}
+                         and licenses_checked > 0 and run_date between %s and %s""", (first, local.date())).fetchone()["n"]
+    return {"good_days": good, "due_days": (local.date() - first).days + 1}
 
 
 def rank(snapshot):
@@ -133,5 +142,5 @@ def weekly_subject(groups, total, fresh):
     if groups["soon"]:
         return f"Weekly check: {verb(len(groups['soon']), 'has', 'have')} a date coming up"
     if groups["gaps"]:
-        return f"Weekly check: no problems found, but state data is missing for {len(groups['gaps'])} of {subs}"
+        return f"Weekly check: state data is missing for {len(groups['gaps'])} of {subs}"
     return f"Weekly check: all clear for {subs}"

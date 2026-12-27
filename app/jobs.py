@@ -75,6 +75,9 @@ def health(c, now):
         problems.append("alerts are on hold")
     if c.execute("select 1 from emails where status = 'queued' and created_at < %s", (now - timedelta(hours=3),)).fetchone():
         problems.append("email is not going out")
+    if c.execute("select 1 from emails where status in ('refused', 'unknown') and created_at > %s",
+                 (now - timedelta(days=1),)).fetchone():
+        problems.append("an email did not arrive")      # a notice about it may be stuck the same way
     return problems
 
 
@@ -94,6 +97,9 @@ def main(args):
             for run in c.execute("select * from job_runs order by id desc limit 7"):
                 print(run["run_date"], run["status"], f"{run['licenses_checked']} checked,",
                       f"{run['licenses_changed']} changed", run["detail"])
+            for mail in c.execute("""select * from emails where status in ('refused', 'unknown')
+                                     or (status = 'queued' and error <> '') order by id desc limit 20"""):
+                print("Email", mail["id"], mail["status"], mail["to_address"], mail["subject"], "|", mail["error"])
             print("Problems:", ", ".join(health(c, now)) or "none")
         elif args == ["release"]:
             print(f"Released {len(monitor.release(c, now))} hold(s). Alerts go out once newer state data agrees.")

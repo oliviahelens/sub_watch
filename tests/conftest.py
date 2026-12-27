@@ -103,7 +103,7 @@ class World:
 
     def day(self, date, hours=(9, 10, 13, 18)):
         """A normal day: the state reloads at 7:40, 12:39 and 17:20, and cron runs hourly."""
-        reloads = [datetime(*date, h, m, tzinfo=feed.PACIFIC) for h, m in ((7, 40), (12, 39), (17, 20))]
+        reloads = [datetime(*date, 17, 20, tzinfo=feed.PACIFIC) - timedelta(days=1)] + [datetime(*date, h, m, tzinfo=feed.PACIFIC) for h, m in ((7, 40), (12, 39), (17, 20))]
         for hour in hours:
             when = datetime(*date, hour, 5, tzinfo=feed.PACIFIC)
             self.tick(when, max(r for r in reloads if r < when))

@@ -39,6 +39,16 @@ def client():
     return stripe.StripeClient(key, base_addresses={"api": base} if base else {}, max_network_retries=2)
 
 
+def start_url(connect, customer, now):
+    """Where the billing button leads: the portal if there is a plan to manage, otherwise Checkout."""
+    if customer["stripe_customer_id"]:      # the webhook may be late, so never rely on it here
+        customer = sync(connect, customer["stripe_customer_id"], now) or customer
+    if customer["subscription_status"] in (*monitor.MONITORED, "unpaid", "incomplete", "paused"):
+        return client().v1.billing_portal.sessions.create(
+            {"customer": customer["stripe_customer_id"], "return_url": f"{outbox.app_url()}/account"}).url
+    return checkout_url(connect, customer)
+
+
 def checkout_url(connect, customer):
     """Start a subscription. A returning customer does not get a second free trial."""
     api = client()
@@ -68,48 +78,55 @@ def checkout_url(connect, customer):
     return api.v1.checkout.sessions.create(params).url
 
 
-def portal_url(customer):
-    return client().v1.billing_portal.sessions.create(
-        {"customer": customer["stripe_customer_id"], "return_url": f"{outbox.app_url()}/account"}).url
-
-
 def finish_checkout(connect, customer, session_id, now):
     """Read the result as the customer returns, so they do not wait for the webhook."""
     session = client().v1.checkout.sessions.retrieve(session_id)
-    if session.customer and session.customer == customer["stripe_customer_id"] and session.subscription:
-        sync(connect, session.subscription, now)
+    if session.customer and session.customer == customer["stripe_customer_id"]:
+        sync(connect, session.customer, now)
 
 
 def _moment(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc) if seconds else None
 
 
-def sync(connect, subscription_id, now):
-    """Copy a subscription's state from Stripe, and queue the email a change calls for."""
+def sync(connect, stripe_customer_id, now):
+    """Copy a customer's subscription from Stripe, and queue the email a change calls for.
+
+    Looks at all their subscriptions, so the end of one never hides another that is still running.
+    Returns the customer, or None if we do not know them.
+    """
     with connect() as c:
         # Ask Stripe only once we hold the lock, so the last writer always has the latest answer.
-        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (subscription_id,))
-        sub = client().v1.subscriptions.retrieve(subscription_id)
-        customer = c.execute("select * from customers where stripe_customer_id = %s for update", (sub.customer,)).fetchone()
+        customer = c.execute("select * from customers where stripe_customer_id = %s for update",
+                             (stripe_customer_id,)).fetchone()
         if customer is None:
-            log.error("no customer here for Stripe customer %s", sub.customer)
-            return
-        known, on = customer["stripe_subscription_id"], sub.status in monitor.MONITORED
-        was_on = customer["subscription_status"] in monitor.MONITORED
-        if known and known != sub.id:
-            if not on:
-                return      # old news about a subscription they have since replaced
-            if was_on:
-                outbox.tell_owner(c, f"double:{sub.id}", "A customer may be paying twice",
-                                  f"{customer['email']} has two running subscriptions: {known} and {sub.id}. "
-                                  "Check in Stripe, and cancel and refund one if so.")
+            log.error("no customer here for Stripe customer %s", stripe_customer_id)
+            return None
+        subs = client().v1.subscriptions.list({"customer": stripe_customer_id, "status": "all", "limit": 100}).data
+        if not subs:
+            return customer
+        running = [s for s in subs if s.status in monitor.MONITORED]
+        known = customer["stripe_subscription_id"]
+        sub = max(running or subs, key=lambda s: (s.id == known, s.created) if running else s.created)
+        if len(running) > 1:
+            ids = sorted(s.id for s in running)
+            outbox.tell_owner(c, f"double:{':'.join(ids)}", "A customer may be paying twice",
+                              f"{customer['email']} has {len(ids)} running subscriptions: {', '.join(ids)}. "
+                              "Check in Stripe. If so, cancel and refund the extra one.")
+        on, was_on = bool(running), customer["subscription_status"] in monitor.MONITORED
         trial_end = _moment(getattr(sub, "trial_end", None))
         ends_at = _moment(getattr(sub, "cancel_at", None))
         if ends_at is None and getattr(sub, "cancel_at_period_end", False):
             ends_at = _moment(sub["items"].data[0].current_period_end)
-        c.execute("""update customers set stripe_subscription_id = %s, subscription_status = %s, trial_ends_at = %s,
-                     ends_at = %s, monitored_since = case when %s then %s else monitored_since end where id = %s""",
-                  (sub.id, sub.status, trial_end, ends_at, on and not was_on, now, customer["id"]))
+        updated = c.execute("""update customers set stripe_subscription_id = %s, subscription_status = %s,
+                               trial_ends_at = %s, ends_at = %s,
+                               monitored_since = case when %s then %s else monitored_since end
+                               where id = %s returning *""",
+                            (sub.id, sub.status, trial_end, ends_at, on and not was_on, now, customer["id"])).fetchone()
+        if any(updated[k] != customer[k] for k in ("subscription_status", "ends_at", "trial_ends_at")):
+            # Anything still unsent about the old state may no longer be true.
+            c.execute("""update emails set status = 'withdrawn' where customer_id = %s and status = 'queued'
+                         and split_part(dedupe_key, ':', 1) in ('trial', 'payment', 'ending')""", (customer["id"],))
         if on != was_on:
             c.execute("update alerts set status = 'dropped' where customer_id = %s and status in ('pending', 'confirmed')",
                       (customer["id"],))
@@ -127,7 +144,7 @@ def sync(connect, subscription_id, now):
                   "Every Monday you get a summary, even if nothing changed. If one does not arrive, something is wrong: "
                   "please tell us.", *trial, outbox.DISCLAIMER)
         if on and ends_at and ends_at != customer["ends_at"]:
-            _mail(c, customer, f"ending:{sub.id}:{ends_at:%Y%m%d}", "Your cancellation is booked",
+            _mail(c, customer, f"ending:{moment}:{ends_at:%Y%m%d}", "Your cancellation is booked",
                   f"Daily checks and alerts stop on {_day(ends_at)}. You will not be charged again.",
                   "Changed your mind? You can undo this from your account before then.")
         if was_on and not on:
@@ -136,6 +153,7 @@ def sync(connect, subscription_id, now):
             _mail(c, customer, f"off:{moment}", "Sub Watch is off",
                   f"{why} We have stopped checking your subs and will not send more alerts.",
                   "You can still sign in to download your history or start again.")
+        return updated
 
 
 def _day(moment):
@@ -154,22 +172,24 @@ def handle_webhook(connect, payload, signature, now):
         log.warning("ignored a %s event in the other mode", event.type)
         return
     thing = event.data.object
-    if event.type.startswith("customer.subscription."):
-        sync(connect, thing.id, now)
-    elif event.type == "checkout.session.completed" and thing.subscription:
-        sync(connect, thing.subscription, now)
-    if event.type not in ("customer.subscription.trial_will_end", "invoice.payment_failed"):
+    if not event.type.startswith("customer.subscription.") and event.type not in (
+            "checkout.session.completed", "invoice.payment_failed"):
         return
-    with connect() as c:
-        customer = c.execute("select * from customers where stripe_customer_id = %s and subscription_status = any(%s)",
-                             (thing.customer, list(monitor.MONITORED))).fetchone()
-        if customer is None:
-            return
-        if event.type == "invoice.payment_failed":
-            _mail(c, customer, f"payment:{thing.id}:{thing.attempt_count}", "Your payment did not go through",
-                  "Stripe could not charge your card for Sub Watch. We are still checking your subs while it tries again.",
-                  "Please update your card from your account so the checks do not stop.")
-        elif customer["ends_at"] is None:
-            _mail(c, customer, f"trial:{thing.id}:{thing.trial_end}", "Your free trial ends soon",
-                  f"Your trial ends {_day(_moment(thing.trial_end))}. Your card is then charged {PRICE_TEXT}, until you cancel.",
-                  "If you would rather not continue, cancel from your account before then and pay nothing.")
+    customer = sync(connect, thing.customer, now)
+    if customer is None or customer["subscription_status"] not in monitor.MONITORED:
+        return
+    # Events can arrive late, so each email checks that it is still true.
+    if event.type == "invoice.payment_failed":
+        invoice = client().v1.invoices.retrieve(thing.id)
+        if invoice.status == "open" and invoice.next_payment_attempt:
+            with connect() as c:
+                _mail(c, customer, f"payment:{invoice.id}:{thing.attempt_count}", "Your payment did not go through",
+                      "Stripe could not charge your card for Sub Watch. We are still checking your subs while it tries again.",
+                      "Please update your card from your account so the checks do not stop.")
+    elif event.type == "customer.subscription.trial_will_end":
+        ends = customer["trial_ends_at"]
+        if customer["subscription_status"] == "trialing" and customer["ends_at"] is None and ends and ends > now:
+            with connect() as c:
+                _mail(c, customer, f"trial:{thing.id}:{ends:%Y%m%d}", "Your free trial ends soon",
+                      f"Your trial ends {_day(ends)}. Your card is then charged {PRICE_TEXT}, until you cancel.",
+                      "If you would rather not continue, cancel from your account before then and pay nothing.")

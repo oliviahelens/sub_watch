@@ -16,7 +16,7 @@ class NotSent(Exception):
 
 
 class Refused(NotSent):
-    """The mail server rejected this recipient or message for good."""
+    """The mail server rejected this address for good."""
 
 
 def configured():
@@ -53,8 +53,9 @@ def send(to, subject, text, html):
         except smtplib.SMTPRecipientsRefused as error:
             codes = [code for code, _ in error.recipients.values()]
             raise (Refused if all(c >= 500 for c in codes) else NotSent)(str(error)) from error
-        except smtplib.SMTPResponseException as error:   # sender or data refused
-            raise (Refused if error.smtp_code >= 500 else NotSent)(str(error)) from error
+        except smtplib.SMTPResponseException as error:
+            # The sender or the message was refused: often our account's limit or setup, so keep trying.
+            raise NotSent(str(error)) from error
         # Anything else, such as a dropped connection, is left to rise: it may have been sent.
     finally:
         smtp.close()

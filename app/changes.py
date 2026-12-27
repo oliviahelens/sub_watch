@@ -47,8 +47,11 @@ def compare_license(base, now, last_policy=None):
     return Change("lapse" if now.state == s.LAPSED else "change", text), True
 
 
-def compare_cover(base, now, listed, license_active, noun):
-    """Same result for insurance and bonds. `listed` is whether the state lists any record."""
+def compare_cover(base, now, fate, license_active, noun):
+    """Same result for insurance and bonds.
+
+    `fate` is status.lost_cover for what was in force in the baseline.
+    """
     if not license_active:
         return None, False      # the license change is the news; keep what we last knew
     if s.in_force(now):
@@ -57,17 +60,17 @@ def compare_cover(base, now, listed, license_active, noun):
         return Change("restored", f"State records now list a {noun} in force {_ends(now)}."), True
     if not s.in_force(base):
         return None, True
-    maybe = f"A renewal may have been filed late, or savings may be pledged instead of a {noun}."
-    if now.state == s.LAPSED:
-        return Change("lapse", f"State records show the last {noun} listed ended {s.fmt(now.until)}, "
-                               f"and no current {noun}. {maybe}"), True
-    if now.since:
-        return Change("unlisted", f"State records list no {noun} in force. {now.detail}"), True
-    if listed:
-        return None, False      # records are there but their dates are unreadable
+    if fate is None:
+        return None, False      # a record is there but its dates are unreadable
+    if fate.since:
+        return Change("unlisted", f"State records list no {noun} in force. {fate.detail}"), True
+    if fate.state == s.LAPSED:
+        return Change("lapse", f"State records show the last {noun} listed ended {s.fmt(fate.until)}, "
+                               f"and no current {noun}. A renewal may have been filed late, or savings may be "
+                               f"pledged instead of a {noun}."), True
     ran = f" that was in force {_ends(base)}" if base.until else ""
-    return Change("unlisted", f"State records no longer list the {noun}{ran}, and list no other. "
-                              f"It may have been canceled or replaced, or savings may be pledged instead."), True
+    return Change("unlisted", f"State records no longer list the {noun}{ran}, and list no other in force. "
+                              "It may have been canceled or replaced, or savings may be pledged instead."), True
 
 
 def reminder_days(status, today):

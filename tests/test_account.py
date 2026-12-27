@@ -14,9 +14,10 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+import stripe
 from fastapi.testclient import TestClient
 
-from app import account, billing, db, feed, main, monitor, web
+from app import account, feed, jobs, mailer, main, web
 from tests.conftest import NOW
 
 FOXPL, HANDY, ENDS_27 = "FOXPLPHA644R", "HANDYCS747LQ", "AGFLOFL844OW"
@@ -24,7 +25,7 @@ FOXPL, HANDY, ENDS_27 = "FOXPLPHA644R", "HANDYCS747LQ", "AGFLOFL844OW"
 
 class FakeStripe(BaseHTTPRequestHandler):
     """Answers the few Stripe calls we make. The real Stripe client library talks to it over HTTP."""
-    calls, subscription, price = [], {}, {}
+    calls, subscription, price, invoice, every, broken = [], {}, {}, {}, {}, False
 
     def answer(self):
         path = urlparse(self.path).path
@@ -41,8 +42,9 @@ class FakeStripe(BaseHTTPRequestHandler):
                                            "subscription": self.subscription.get("id")},
             "/v1/billing_portal/sessions": {"id": "bps_1", "object": "billing_portal.session",
                                             "url": "https://billing.stripe.com/p/1"},
-            f"/v1/subscriptions/{self.subscription.get('id')}": self.subscription,
-        }.get(path)
+            "/v1/subscriptions": {"object": "list", "url": path, "has_more": False, "data": list(self.every.values())},
+            "/v1/invoices/in_1": {"id": "in_1", "object": "invoice", "customer": "cus_1", **self.invoice},
+        }.get(path) if not self.broken else None
         payload = json.dumps(reply or {"error": {"message": f"no such thing: {path}"}}).encode()
         self.send_response(200 if reply else 404)
         self.send_header("content-type", "application/json")
@@ -60,7 +62,8 @@ class FakeStripe(BaseHTTPRequestHandler):
 def stripe_api(monkeypatch):
     server = HTTPServer(("127.0.0.1", 0), FakeStripe)
     threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
-    FakeStripe.calls, FakeStripe.subscription = [], {}
+    FakeStripe.calls, FakeStripe.subscription, FakeStripe.every, FakeStripe.broken = [], {}, {}, False
+    FakeStripe.invoice = {"status": "open", "next_payment_attempt": int(NOW.timestamp()) + 86400}
     FakeStripe.price = {"unit_amount": 2900, "currency": "usd", "recurring": {"interval": "month", "interval_count": 1}}
     for name, value in {"STRIPE_SECRET_KEY": "sk_test_1", "STRIPE_WEBHOOK_SECRET": "whsec_1", "STRIPE_PRICE_ID": "price_1",
                         "STRIPE_API_BASE": f"http://127.0.0.1:{server.server_port}"}.items():
@@ -110,6 +113,8 @@ def set_subscription(status="trialing", id_="sub_1", **more):
                                "trial_end": int((NOW + timedelta(days=14)).timestamp()), "cancel_at_period_end": False,
                                "items": {"object": "list", "data": [{"id": "si_1", "object": "subscription_item",
                                          "current_period_end": int((NOW + timedelta(days=14)).timestamp())}]}, **more}
+    FakeStripe.subscription["created"] = FakeStripe.every.get(id_, {}).get("created", 1000 + len(FakeStripe.every))
+    FakeStripe.every[id_] = FakeStripe.subscription
 
 
 def webhook(site, type_, thing, secret="whsec_1", livemode=False, age=0):
@@ -266,6 +271,34 @@ def test_the_page_marks_unconfirmed_changes_and_bad_data(site, world, clock):
     assert "cannot get good data from the state" in site.get("/account").text
 
 
+def test_the_page_shows_trouble_after_the_morning_check(site, world, clock):
+    subscribe(site, world, status="active")
+    site.post("/subs", data={"licenses": f"{ENDS_27} {HANDY} {FOXPL}"})
+    world.state.delete(feed.INSURANCE, ENDS_27)
+    world.day((2026, 12, 27), (9,))
+    clock[0] = datetime(2026, 12, 27, 13, 30, tzinfo=feed.PACIFIC)
+    world.state.fail = 503
+    world.day((2026, 12, 27), (13,))
+    assert "cannot get good data from the state" in site.get("/account").text
+    assert "Alerts are paused" in world.owner_mail()[0]
+    world.state.fail = None
+    world.day((2026, 12, 27), (14,))
+    assert "cannot get good data from the state" not in site.get("/account").text
+
+
+def test_the_hold_notice_stays_until_release(site, world, clock):
+    subscribe(site, world, status="active")
+    numbers = [HANDY, FOXPL, "CUTTIEF995KD", "BRANDAC773DO"]
+    site.post("/subs", data={"licenses": " ".join(numbers)})
+    for number in numbers[:3]:
+        world.state.delete(feed.INSURANCE, number)
+    world.day((2026, 12, 27)), world.day((2026, 12, 28))
+    clock[0] = datetime(2026, 12, 28, 19, tzinfo=feed.PACIFIC)
+    assert "Alerts are on hold" in site.get("/account").text
+    jobs.main(["release"])
+    assert "Alerts are on hold" not in site.get("/account").text
+
+
 # --- billing ------------------------------------------------------------------------------------
 
 def test_checkout_starts_a_trial(site, world, stripe_api):
@@ -348,9 +381,9 @@ def test_a_failed_webhook_is_answered_so_stripe_retries(site, world, stripe_api)
     sign_in(site, world)
     site.post("/billing")
     set_subscription()
-    missing = {**stripe_api.subscription, "id": "sub_gone"}
-    with pytest.raises(Exception):      # a 500 outside the test client
-        webhook(site, "customer.subscription.created", missing)
+    stripe_api.broken = True
+    with pytest.raises(stripe.StripeError):      # a 500 outside the test client
+        webhook(site, "customer.subscription.created", stripe_api.subscription)
 
 
 def test_billing_emails(site, world, stripe_api):
@@ -424,7 +457,56 @@ def test_two_running_subscriptions_reach_the_owner(site, world, stripe_api):
     subscribe(site, world, status="active")
     set_subscription("active", id_="sub_2")
     webhook(site, "customer.subscription.created", stripe_api.subscription)
-    assert "two running subscriptions: sub_1 and sub_2" in world.owner_mail()[0]
+    assert "2 running subscriptions: sub_1, sub_2" in world.owner_mail()[0]
+    for ended in ("sub_2", "sub_1"):        # whichever one the owner cancels, the customer stays on
+        set_subscription("active", id_="sub_1"), set_subscription("active", id_="sub_2")
+        set_subscription("canceled", id_=ended)
+        webhook(site, "customer.subscription.deleted", stripe_api.subscription)
+        assert world.sql("select subscription_status from customers") == [{"subscription_status": "active"}]
+    assert len(world.mail()) == 1       # only the welcome
+
+
+def test_paying_twice_is_prevented_when_the_webhook_is_late(site, world, stripe_api):
+    sign_in(site, world)
+    site.post("/billing")
+    set_subscription()      # they paid, then closed the tab, and no webhook has arrived
+    stripe_api.calls.clear()
+    assert site.post("/billing").headers["location"] == "https://billing.stripe.com/p/1"
+    assert ("POST", "/v1/checkout/sessions") not in [c[:2] for c in stripe_api.calls]
+    set_subscription("canceled")
+    site.post("/billing")
+    (form,) = [body for method, path, body in stripe_api.calls if (method, path) == ("POST", "/v1/checkout/sessions")]
+    assert "subscription_data[trial_period_days]" not in form
+
+
+@pytest.mark.parametrize("invoice", [{"status": "paid", "next_payment_attempt": None},      # they have since paid
+                                     {"status": "open", "next_payment_attempt": None}])     # and Stripe has given up
+def test_payment_emails_are_true_when_sent(site, world, stripe_api, invoice):
+    subscribe(site, world, status="past_due")
+    stripe_api.invoice = invoice
+    webhook(site, "invoice.payment_failed", {"id": "in_1", "object": "invoice", "customer": "cus_1", "attempt_count": 4})
+    assert not [m for m in world.mail() if "payment" in m.split("\n")[0]]
+
+
+def test_a_late_trial_notice_is_not_sent(site, world, stripe_api, clock):
+    subscribe(site, world)
+    old = stripe_api.subscription
+    clock[0] += timedelta(days=15)
+    webhook(site, "customer.subscription.trial_will_end", old)      # late, and Stripe has not moved it on yet
+    set_subscription("active")
+    webhook(site, "customer.subscription.trial_will_end", old)
+    assert not [m for m in world.mail() if "trial ends soon" in m]
+
+
+def test_unsent_billing_mail_is_withdrawn_when_it_stops_being_true(site, world, stripe_api, monkeypatch):
+    subscribe(site, world)
+    with monkeypatch.context() as m:
+        m.setattr(mailer, "send", lambda *a: (_ for _ in ()).throw(mailer.NotSent("outage")))
+        webhook(site, "customer.subscription.trial_will_end", stripe_api.subscription)
+        set_subscription("trialing", cancel_at_period_end=True)
+        webhook(site, "customer.subscription.updated", stripe_api.subscription)
+    world.tick(NOW)
+    assert [m.split("\n")[0] for m in world.mail()] == ["Sub Watch is on", "Your cancellation is booked"]
 
 
 # --- history and health ---------------------------------------------------------------------------

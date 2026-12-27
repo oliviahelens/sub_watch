@@ -59,13 +59,19 @@ def save_snapshots(c, report, tables, now):
         license_row = records["license"][0] if len(records["license"]) == 1 else None
         found = {"license": row.license}
         for part, noun in NOUNS.items():
-            previous = before.get(number) and before[number]["statuses"][part]
-            found[part] = status.remember(getattr(row, part), previous, records[part], license_row, today, noun)
+            found[part] = getattr(row, part)
+            if last := before.get(number):
+                found[part] = status.remember(found[part], last["statuses"][part], last["records"][part], _day(last),
+                                              records[part], license_row, today, noun)
         saved[number] = _decode(c.execute(
             "insert into snapshots (license_number, taken_at, versions, statuses, records) values (%s, %s, %s, %s, %s) returning *",
             (number, now, json.dumps(versions), json.dumps({k: status.to_json(v) for k, v in found.items()}),
              json.dumps(records))).fetchone())
     return saved
+
+
+def _day(snapshot):
+    return snapshot["taken_at"].astimezone(feed.PACIFIC).date()
 
 
 def _decode(snapshot):
@@ -164,9 +170,10 @@ def evaluate(c, watches, current, now, confirm):
                 change, settled = changes.compare_license(
                     base["statuses"][part], found[part], insurance and insurance["statuses"]["insurance"])
             else:
+                fate = status.lost_cover(base["statuses"][part], base["records"][part], _day(base),
+                                         snap["records"][part], _day(snap), NOUNS[part])
                 change, settled = changes.compare_cover(
-                    base["statuses"][part], found[part], bool(snap["records"][part]),
-                    status.in_force(found["license"]), NOUNS[part])
+                    base["statuses"][part], found[part], fate, status.in_force(found["license"]), NOUNS[part])
             if change is None:
                 license_ended = part != "license" and found["license"].state not in (
                     status.ACTIVE, status.EXPIRING, status.DATA_UNAVAILABLE)
@@ -177,7 +184,9 @@ def evaluate(c, watches, current, now, confirm):
                 elif not license_ended:
                     unreadable.add(f"{w['license_number']} {part}: {found[part].detail or found[part].state}")
                 continue
-            key = f"{w['id']}:{part}:{base['id']}:{change.kind}:{found[part].label or found[part].state}"
+            key = f"{w['id']}:{part}:{base['id']}:{change.kind}"
+            if part == "license":
+                key += f":{found[part].label or found[part].state}"
             if waiting and waiting["dedupe_key"] == key:
                 if confirm and _confirms(known[waiting["first_snapshot_id"]], snap["taken_at"], snap["versions"]):
                     c.execute("""update alerts set status = 'confirmed', message = %s, confirm_snapshot_id = %s
@@ -222,6 +231,10 @@ def remind(c, watches, current, now):
 
 
 def _watches_of(c, current):
+    """Locked until we commit, so a sub cannot be removed, or a plan end, halfway through.
+    Customers are locked first everywhere, so two transactions never wait for each other."""
+    c.execute("select 1 from customers where subscription_status = any(%s) order by id for share", (list(MONITORED),))
+    c.execute("select 1 from watched_licenses where removed_at is null order by id for update")
     return [w for w in monitored_watches(c) if w["license_number"] in current]
 
 
@@ -253,12 +266,7 @@ def daily_check(connect, now):
                 raise CheckFailed(f"The statewide count could not be read. {type(error).__name__}: {error}") from error
             totals = {"active": active, **{p: t.count for p, t in zip(changes.PARTS, tables)}}
         except CheckFailed as error:
-            with connect() as c:
-                _record(c, today, now, "failed", str(error), len(numbers))
-                outbox.tell_owner(c, f"feed:{today}", "Alerts are paused: the state's data has a problem",
-                                  str(error), "Customers see a notice on their page. The check is retried every hour, "
-                                  "and alerts resume by themselves when the data is good again.")
-            return "failed"
+            return _failed(connect, now, "daily", str(error), len(numbers))
     with connect() as c:
         reasons, changed = [], set()
         if numbers:
@@ -287,22 +295,38 @@ def daily_check(connect, now):
     return outcome
 
 
+def _failed(connect, now, job, reason, count):
+    today = now.astimezone(feed.PACIFIC).date()
+    with connect() as c:
+        _record(c, today, now, "failed", reason, count, job=job)
+        outbox.tell_owner(c, f"feed:{today}", "Alerts are paused: the state's data has a problem",
+                          reason, "Customers see a notice on their page. The check is retried every hour, "
+                          "and alerts resume by themselves when the data is good again.")
+    return "failed"
+
+
 def _last_totals(c):
-    row = c.execute("""select totals from job_runs where job = 'daily' and totals is not null
-                       and (status = 'ok' or released_at is not null) order by id desc limit 1""").fetchone()
-    return row["totals"] if row else {}
+    """The last good run, and any later one the owner released. A level is fine if it fits either:
+    a released level may be the new normal, or a glitch the state has since fixed."""
+    rows = c.execute("""select distinct on (status) totals from job_runs where job = 'daily' and totals is not null
+                        and (status = 'ok' or released_at is not null) order by status desc, id desc""").fetchall()
+    return [r["totals"] for r in rows]
 
 
-def _swings(totals, last):
-    return [f"The statewide count of {name} records went from {last[name]:,} to {count:,}."
-            for name, count in totals.items() if last.get(name) and abs(count - last[name]) / last[name] > TOTALS_SWING]
+def _swings(totals, known):
+    reasons = []
+    for name, count in totals.items():
+        levels = [k[name] for k in known if k.get(name)]
+        if levels and all(abs(count - level) / level > TOTALS_SWING for level in levels):
+            reasons.append(f"The statewide count of {name} records went from {levels[0]:,} to {count:,}.")
+    return reasons
 
 
-def _record(c, today, now, outcome, detail, checked, changed=0, totals=None):
+def _record(c, today, now, outcome, detail, checked, changed=0, totals=None, job="daily"):
     return c.execute("""insert into job_runs (job, run_date, started_at, status, detail, licenses_checked,
                                               licenses_changed, totals)
-                        values ('daily', %s, %s, %s, %s, %s, %s, %s) returning id""",
-                     (today, now, outcome, detail, checked, changed, json.dumps(totals) if totals else None)
+                        values (%s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                     (job, today, now, outcome, detail, checked, changed, json.dumps(totals) if totals else None)
                      ).fetchone()["id"]
 
 
@@ -319,14 +343,16 @@ def confirm_changes(connect, now):
         last = _last_totals(c)
     if not waiting:
         return "nothing to confirm"
+    numbers = sorted({w["license_number"] for w in waiting})
     try:
-        report, tables = read_state(sorted({w["license_number"] for w in waiting}), now)
+        report, tables = read_state(numbers, now)
+        if swings := _swings({p: t.count for p, t in zip(changes.PARTS, tables)}, last):
+            raise CheckFailed(" ".join(swings))
     except CheckFailed as error:
-        log.warning("could not confirm changes: %s", error)
-        return "failed"
-    if swings := _swings({p: t.count for p, t in zip(changes.PARTS, tables)}, last):
-        log.warning("could not confirm changes: %s", " ".join(swings))
-        return "failed"
+        return _failed(connect, now, "confirm", str(error), len(numbers))
+    with connect() as c:
+        if newest_run(c)["status"] == "failed":     # good again: take the notice down
+            _record(c, now.astimezone(feed.PACIFIC).date(), now, "ok", "", len(numbers), job="confirm")
     versions = _versions(tables)
     ready = {w["license_number"] for w in waiting if _confirms(w, now, versions)}
     if not ready:
@@ -336,6 +362,10 @@ def confirm_changes(connect, now):
         current = save_snapshots(c, report, tables, now)
         evaluate(c, _watches_of(c, current), current, now, confirm=True)
     return "ok"
+
+
+def newest_run(c):
+    return c.execute("select * from job_runs order by id desc limit 1").fetchone()
 
 
 def release(c, now):

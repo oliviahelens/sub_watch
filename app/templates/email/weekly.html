@@ -3,7 +3,7 @@
 {% for i in items %}<p><strong>{{ i.name }}</strong> ({{ i.number }}){% for note in i.notes %}<br>{{ note }}{% endfor %}<br><a href="{{ i.link }}" style="font-size:13px">Official record</a></p>
 {% endfor %}{% endif %}{% endmacro %}
 {% block body %}
-{% if fresh %}<p>We checked your {{ total }} sub{{ "" if total == 1 else "s" }} against state records on {{ good_days }} of the last 7 days, most recently {{ checked|clock }}.</p>
+{% if fresh %}<p>The daily check of your {{ total }} sub{{ "" if total == 1 else "s" }} worked on {{ good_days }} of the last {{ due_days }} day{{ "" if due_days == 1 else "s" }}, most recently {{ checked|clock }}.</p>
 {% else %}<p><strong>We could not get good data from the state today, so this is not an all-clear.</strong> {% if checked %}The last good check was {{ checked|clock }}, and what follows is from then.{% else %}No check has worked yet.{% endif %} We keep trying every hour.</p>{% endif %}
 {{ group("Needs a look", groups.look) }}{{ group("Changed, and being double-checked", groups.checking) }}{{ group("Dates coming up", groups.soon) }}{{ group("State data is missing", groups.gaps) }}
 {% if groups.fine %}<h2 style="font-size:18px">State records show license, insurance and bond active</h2>

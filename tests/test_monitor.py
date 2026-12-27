@@ -116,6 +116,75 @@ def test_a_late_renewal_is_reported_as_restored(world):
     assert len(alerts(world)) == 2 and "now list a policy in force through Dec 27, 2027" in alerts(world)[1]
 
 
+@pytest.mark.parametrize("dataset, number, left_behind", [
+    (feed.INSURANCE, "BRANDAC773DO", "canceled in 2024"),
+    (feed.INSURANCE, "DESERLL867D8", "blank expiry since 2013"),
+    (feed.BOND, "CUTTIEF995KD", "expiry typed as 2224"),
+])
+def test_old_records_left_behind_do_not_hide_a_lapse(world, dataset, number, left_behind):
+    """7% of active licenses with a policy, and 71% with a bond, list more than one record."""
+    world.customer(numbers=[number, FOXPL, HANDY])
+    rows = world.state.rows[dataset.id]
+    current = max((r for r in rows if r[feed.LIC] == number), key=lambda r: r.get("effectivedate") or r.get("bondeffectivedate"))
+    rows.remove(current)
+    assert any(r[feed.LIC] == number for r in rows)
+    world.day(D27), world.day(D28)
+    (sent,) = alerts(world)
+    assert number in sent and "no longer list the" in sent
+
+
+def test_old_records_do_not_hide_a_lapse_on_the_end_date(world):
+    world.customer(numbers=["BRANDAC773DO", FOXPL, HANDY])
+    current = next(r for r in world.state.rows[feed.INSURANCE.id] if r[feed.LIC] == "BRANDAC773DO" and not r.get("canceldate"))
+    current["expirationdate"] = "2026-12-28T00:00:00.000"
+    world.day(D27)
+    world.state.rows[feed.INSURANCE.id].remove(current)
+    world.day(D28), world.day(D29)
+    (sent,) = alerts(world)
+    assert "the last policy listed ended Dec 28, 2026, and no current policy" in sent
+
+
+@pytest.mark.parametrize("canceled", ["2026-12-22", "2026-12-10"])     # within a week, and longer ago
+def test_a_backdated_cancellation(world, canceled):
+    world.customer(numbers=[FOXPL, *GOOD[:1], HANDY])
+    world.state.edit(feed.BOND, FOXPL, bondexpirationdate=None, bondcanceldate=f"{canceled}T00:00:00.000")
+    world.day(D27), world.day(D28)
+    (sent,) = alerts(world)
+    assert f"the last bond listed ended Dec {int(canceled[-2:])}, 2026, and no current bond" in sent
+
+
+def test_a_lapse_held_for_longer_than_a_week_still_goes_out(world):
+    world.customer(numbers=[*GOOD, *MORE[:3]])
+    for number in GOOD:
+        world.state.edit(feed.BOND, number, bondexpirationdate=None, bondcanceldate="2026-12-27T00:00:00.000")
+    for day in range(27, 32):
+        world.day((2026, 12, day), (9,))
+    for day in range(1, 8):
+        world.day((2027, 1, day), (9,))
+    with db.connect() as c:
+        monitor.release(c, at((2027, 1, 7), 10))
+    world.day((2027, 1, 8))
+    (sent,) = alerts(world)
+    assert "changed for 3 subs" in sent and world.sql("select 1 from alerts where status = 'pending'") == []
+
+
+def test_a_mistyped_start_date_is_not_a_gap_in_cover(world):
+    world.customer(numbers=[FOXPL, *MORE])
+    world.state.edit(feed.INSURANCE, FOXPL, effectivedate="2206-04-01T00:00:00.000", expirationdate="2027-04-01T00:00:00.000")
+    world.day(D27), world.day(D28)
+    assert alerts(world) == [] and any("could not be read" in m for m in world.owner_mail())
+
+
+def test_an_old_snapshot_does_not_show_a_lapse(world):
+    world.customer("a@example.com", numbers=[FOXPL], status="canceled")     # policy to Apr 1, last looked at in December
+    world.state.delete(feed.INSURANCE, FOXPL)
+    world.state.reload(datetime(2027, 7, 1, 8, tzinfo=feed.PACIFIC))
+    world.customer("b@example.com", numbers=[FOXPL], at=datetime(2027, 7, 1, 12, tzinfo=feed.PACIFIC))
+    (snap,) = world.sql("select statuses from snapshots order by id desc limit 1")
+    assert snap["statuses"]["insurance"]["state"] == status.DATA_UNAVAILABLE
+    assert "ended Apr 1, 2027, but the license is still active" in snap["statuses"]["insurance"]["detail"]
+
+
 def test_a_gap_before_a_future_policy_is_reported(world):
     world.customer(numbers=[ENDS_27, *GOOD])
     world.state.edit(feed.INSURANCE, ENDS_27, effectivedate="2027-01-05T00:00:00.000", expirationdate="2028-01-05T00:00:00.000")
@@ -408,6 +477,44 @@ def test_a_reminder_held_until_after_a_renewal_is_not_sent(world):
     assert len(alerts(world)) == 1 and ENDS_31 not in alerts(world)[0]
 
 
+def test_releasing_after_the_state_fixes_a_count(world):
+    world.customer(numbers=[ENDS_27, *GOOD, *MORE])
+    world.day((2026, 12, 26), (13,))
+    world.state.count[feed.INSURANCE.id] = 72_000
+    world.state.delete(feed.INSURANCE, ENDS_27)
+    world.day(D27, (9,))
+    world.state.count[feed.INSURANCE.id] = 77_355
+    with db.connect() as c:
+        assert len(monitor.release(c, at(D27, 12))) == 1
+    world.day(D27, (13,))
+    assert len(alerts(world)) == 1
+    world.day(D28)
+    assert world.sql("select 1 from job_runs where status = 'held' and run_date = '2026-12-28'") == []
+
+
+def test_releasing_accepts_a_new_normal(world):
+    world.customer(numbers=[*GOOD, *MORE])
+    world.day((2026, 12, 26), (13,))
+    world.state.count[feed.INSURANCE.id] = 72_000
+    world.day(D27, (9,))
+    with db.connect() as c:
+        monitor.release(c, at(D27, 12))
+    world.day(D28), world.day(D29)
+    assert len(world.sql("select 1 from job_runs where status = 'held'")) == 1
+
+
+def test_reminders_that_pile_up_in_a_hold_are_merged(world):
+    world.customer(numbers=[ENDS_31, *GOOD, *MORE])
+    for number in GOOD:
+        world.state.delete(feed.INSURANCE, number)
+    world.day(D27), world.day(D28)      # the 14-day and the 3-day reminders both fall due
+    with db.connect() as c:
+        monitor.release(c, at(D28, 19))
+    world.tick(at(D28, 20))
+    assert len(reminders(world)) + len(alerts(world)) == 1
+    assert (reminders(world) + alerts(world))[0].count(f"({ENDS_31})") == 1
+
+
 def test_two_changes_among_a_few_subs_are_not_a_mass_change(world):
     world.customer(numbers=[*GOOD, *MORE])
     for number in GOOD[:2]:
@@ -449,6 +556,29 @@ def test_a_removed_sub_is_dropped_even_when_a_change_is_waiting(world):
     assert alerts(world) == []
 
 
+def test_removing_a_sub_in_the_middle_of_a_check(world, monkeypatch):
+    import threading
+    me = world.customer(numbers=[ENDS_27, *GOOD])
+    world.state.delete(feed.INSURANCE, ENDS_27)
+    (sub,) = world.sql("select id from watched_licenses where license_number = %s", ENDS_27)
+
+    def click():
+        with db.connect() as c:
+            monitor.remove(c, me, sub["id"], at(D27, 9))
+    clicks, real = [], monitor.remind
+
+    def remind(*args):
+        clicks.append(threading.Thread(target=click))
+        clicks[0].start()
+        clicks[0].join(0.3)
+        assert clicks[0].is_alive()     # it waits for the check to finish
+        real(*args)
+    monkeypatch.setattr(monitor, "remind", remind)
+    world.tick(at(D27, 9))
+    clicks[0].join(5)
+    assert [a["status"] for a in world.sql("select status from alerts where part = 'insurance' and kind = 'lapse'")] == ["dropped"]
+
+
 def test_problems_that_existed_when_a_sub_was_added_are_not_news(world):
     world.customer(numbers=["NEATPPL817KA", *GOOD])     # already suspended
     world.day(D27)
@@ -488,14 +618,14 @@ def test_weekly_all_clear_on_monday_only(world):
         world.day((2026, 12, day))
     (sent,) = weekly(world)
     assert sent.startswith("Weekly check: all clear for 3 subs")
-    assert "on 2 of the last 7 days" in sent and "Dec 28, 2026, 9:05 AM Pacific" in sent
+    assert "worked on 2 of the last 2 days" in sent and "Dec 28, 2026, 9:05 AM Pacific" in sent
     assert "This is not proof of coverage" in sent
 
 
 @pytest.mark.parametrize("numbers, subject", [
     ([*GOOD, "NEATPPL817KA"], "1 of 4 subs needs a look"),
     ([*GOOD, ENDS_31], "1 of 4 subs has a date coming up"),
-    ([*GOOD, "ACORNSI883JP"], "no problems found, but state data is missing for 1 of 4 subs"),
+    ([*GOOD, "ACORNSI883JP"], "state data is missing for 1 of 4 subs"),
 ])
 def test_weekly_is_never_all_clear_when_it_is_not(world, numbers, subject):
     world.customer(numbers=numbers)
@@ -519,6 +649,23 @@ def test_weekly_waits_for_changes_being_checked_but_not_past_five(world):
     world.tick(at(D28, 17), at(D28, 7, 40))      # the state never reloaded, so still unconfirmed
     (sent,) = weekly(world)
     assert "we are double-checking 1 of 5 subs" in sent
+
+
+def test_weekly_does_not_call_a_vanished_policy_no_problem(world):
+    world.customer(numbers=[FOXPL, *MORE[:2]])
+    world.state.delete(feed.INSURANCE, FOXPL)
+    world.day(D27), world.day(D28)
+    assert len(alerts(world)) == 1
+    assert "state data is missing for 1 of 3 subs" in weekly(world)[0] and "no problem" not in weekly(world)[0].lower()
+
+
+def test_weekly_after_a_monday_outage_waits_for_a_real_check(world):
+    world.customer(numbers=GOOD)
+    world.day(D27)
+    world.day(D29, (2,))
+    assert weekly(world) == []
+    world.day(D29, (9,))
+    assert "all clear" in weekly(world)[0] and "worked on 2 of the last 3 days" in weekly(world)[0]
 
 
 def test_weekly_says_so_when_the_state_is_down(world):
@@ -612,6 +759,7 @@ def test_a_refused_address_goes_to_the_owner(world, monkeypatch):
                         if to == "gc@example.com" else real(to, *rest))
     world.day(D27)
     assert world.sql("select status from emails where to_address = 'gc@example.com'") == [{"status": "refused"}]
+    assert "an email did not arrive" in health(datetime.now(feed.PACIFIC))
     assert any("was refused" in m for m in world.owner_mail())
 
 
